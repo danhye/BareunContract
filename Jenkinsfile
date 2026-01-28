@@ -6,17 +6,18 @@ pipeline {
     }
 
     stages {
+        // [0단계] Git 정보 추출
         stage('Get Git Info') {
             steps {
                 script {
                     env.GIT_AUTHOR = sh(script: "git log -1 --pretty=%an", returnStdout: true).trim()
                     env.GIT_MSG = sh(script: "git log -1 --pretty=%B", returnStdout: true).trim()
-                    //  수정된 부분: Git 명령어가 아니라 젠킨스 환경변수를 가공해서 사용
                     env.GIT_BRANCH_NAME = env.GIT_BRANCH.replace('origin/', '')
                 }
             }
         }
 
+        // [1단계] 백엔드 빌드
         stage('Build Backend') {
             steps {
                 dir('backend') { 
@@ -26,7 +27,7 @@ pipeline {
                 }
             }
         }
-    }
+    } 
 
         // [2단계] 프론트엔드 빌드 (구조상 frontend 폴더가 보여서 준비해둠)
         // 필요하면 아래 /* 와 */ 를 지우고 사용하세요!
@@ -41,9 +42,10 @@ pipeline {
             }
         }
         */
-    }
 
-    // [결과 알림] 성공/실패 여부를 Mattermost로 전송
+    // ⚠️ 중요: post는 pipeline 닫는 괄호 '안'에 있어야 합니다!
+    
+    // [결과 알림]
     post {
         success {
             script {
@@ -58,3 +60,4 @@ pipeline {
             }
         }
     }
+} // pipeline 끝
