@@ -1,41 +1,26 @@
 import React, { useRef, useState } from "react";
 import { Upload, ShieldCheck } from "lucide-react";
-import { useStore } from "../store/useStore";
 import { useNavigate } from "react-router-dom";
+import { useContract } from "../hooks/useContract";
 import { cn } from "../lib/utils";
 
 const Home = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { file, setFile } = useStore(); // Get file from store
   const navigate = useNavigate();
+  const { file, handleFileSelect } = useContract();
   const [isDragging, setIsDragging] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      handleFileUpload(e.target.files[0]);
+      handleFileSelect(e.target.files[0]);
     }
-  };
-
-  const handleFileUpload = (file: File) => {
-    const fileName = file.name.toLowerCase();
-    if (file.type !== "application/pdf" && !fileName.endsWith(".pdf")) {
-      alert("PDF 파일만 업로드 가능합니다.");
-      return;
-    }
-
-    setFile(file);
-    // Navigate to preview first, do not start analysis yet
-    // setIsAnalyzing(true);
-    setTimeout(() => {
-      navigate("/preview");
-    }, 500);
   };
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      handleFileUpload(e.dataTransfer.files[0]);
+      handleFileSelect(e.dataTransfer.files[0]);
     }
   };
 
