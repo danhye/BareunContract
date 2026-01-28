@@ -37,11 +37,14 @@ interface AppState {
 
   currentView: "home" | "analyzing" | "result" | "chat";
   setCurrentView: (view: "home" | "analyzing" | "result" | "chat") => void;
+
+  hasTypedSummary: boolean;
+  setHasTypedSummary: (typed: boolean) => void;
 }
 
 export const useStore = create<AppState>((set) => ({
   file: null,
-  setFile: (file) => set({ file }),
+  setFile: (file) => set({ file, hasTypedSummary: false }),
 
   isAnalyzing: false,
   setIsAnalyzing: (isAnalyzing) => set({ isAnalyzing }),
@@ -61,4 +64,7 @@ export const useStore = create<AppState>((set) => ({
 
   currentView: "home",
   setCurrentView: (view) => set({ currentView: view }),
+
+  hasTypedSummary: false,
+  setHasTypedSummary: (hasTypedSummary) => set({ hasTypedSummary }),
 }));

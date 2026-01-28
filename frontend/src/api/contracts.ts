@@ -22,3 +22,20 @@ export const uploadContract = async (
 
   return response.data;
 };
+
+export const downloadReport = async (
+  contractId: string,
+  accessToken: string,
+): Promise<Blob> => {
+  const response = await axios.get(
+    `${API_BASE_URL}/contracts/${contractId}/download/report`,
+    {
+      headers: {
+        "X-ACCESS-TOKEN": accessToken,
+      },
+      responseType: "blob",
+    },
+  );
+
+  return response.data;
+};
