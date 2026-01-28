@@ -18,15 +18,15 @@ pipeline {
         }
 
         // [1단계] 백엔드 빌드
-        stage('Build Backend') {
-            steps {
-                dir('backend') { 
-                    echo '🐘 Spring Boot 빌드 시작...'
-                    sh 'chmod +x gradlew'
-                    sh './gradlew clean build -x test'
-                }
-            }
-        }
+        // stage('Build Backend') {
+        //     steps {
+        //         dir('backend') { 
+        //             echo '🐘 Spring Boot 빌드 시작...'
+        //             sh 'chmod +x gradlew'
+        //             sh './gradlew clean build -x test'
+        //         }
+        //     }
+        // }
     } 
 
         // [2단계] 프론트엔드 빌드 (구조상 frontend 폴더가 보여서 준비해둠)
