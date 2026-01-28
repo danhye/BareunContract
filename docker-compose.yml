@@ -29,6 +29,7 @@ services:
       - "6333:6333" # Qdrant API 포트
     volumes:
       - ./qdrant_data:/qdrant/storage # 벡터 데이터 저장소
+    restart: always  # 서버 재부팅 시 자동 실행
 
   # 4. 백엔드 (Spring Boot)
   backend:
@@ -76,3 +77,5 @@ services:
     stdin_open: true
     environment:
       REACT_APP_API_URL: http://localhost:8080
+
+      #MQ 도 띄어야함
