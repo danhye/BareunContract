@@ -8,11 +8,12 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import java.util.UUID;
 import com.bareun.contract.global.entity.BaseEntity;
+import lombok.Setter;
 
 
 @Entity
 @Table(name = "contract")
-@Getter
+@Getter@Setter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Contract extends BaseEntity {
 
