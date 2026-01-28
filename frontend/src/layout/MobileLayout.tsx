@@ -5,13 +5,12 @@ const MobileLayout = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const isHome = location.pathname === "/";
+  const isResult = location.pathname === "/result";
 
   const getTitle = () => {
     switch (location.pathname) {
-      case "/chat":
-        return "AI 분석";
       case "/result":
-        return "AI 리포트";
+        return "AI 분석 리포트";
       default:
         return "";
     }
@@ -26,11 +25,9 @@ const MobileLayout = () => {
         <Header
           isHomeHeader={isHome}
           title={getTitle()}
-          showBackButton={!isHome}
+          showBackButton={!isHome && !isResult}
           showHomeButton={!isHome}
-          onBack={() =>
-            location.pathname === "/chat" ? navigate("/preview") : navigate(-1)
-          }
+          onBack={() => navigate(-1)}
         />
 
         {/* Main Content: Layout Shell */}
