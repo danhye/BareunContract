@@ -1,16 +1,17 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Document, Page, pdfjs } from 'react-pdf';
-import { ChevronLeft, ChevronRight, Check, FileText, Home } from 'lucide-react';
-import { useStore } from '../store/useStore';
-import 'react-pdf/dist/Page/AnnotationLayer.css';
-import 'react-pdf/dist/Page/TextLayer.css';
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { Document, Page, pdfjs } from "react-pdf";
+import { ChevronRight, Check, FileText, ChevronLeft } from "lucide-react";
+import { useContract } from "../hooks/useContract";
+import Header from "../components/common/Header";
+import "react-pdf/dist/Page/AnnotationLayer.css";
+import "react-pdf/dist/Page/TextLayer.css";
 
 // Set worker correctly for Vite
 pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
 const Preview = () => {
-  const { file } = useStore();
+  const { file, handleUpload } = useContract();
   const navigate = useNavigate();
   const [numPages, setNumPages] = useState<number>(0);
   const [pageNumber, setPageNumber] = useState<number>(1);
@@ -18,7 +19,7 @@ const Preview = () => {
 
   useEffect(() => {
     if (!file) {
-      navigate('/');
+      navigate("/");
     }
   }, [file, navigate]);
 
@@ -27,45 +28,29 @@ const Preview = () => {
   }
 
   const handleNext = () => {
-    if (pageNumber < numPages) setPageNumber(prev => prev + 1);
+    if (pageNumber < numPages) setPageNumber((prev) => prev + 1);
   };
 
   const handlePrev = () => {
-    if (pageNumber > 1) setPageNumber(prev => prev - 1);
+    if (pageNumber > 1) setPageNumber((prev) => prev - 1);
   };
 
-  const startAnalysis = () => {
-    navigate('/analysis-loading');
+  const startAnalysis = async () => {
+    await handleUpload();
   };
 
   return (
     // Outer container for desktop centering (Grey background)
-    // Outer container for desktop centering (Grey background)
     <div className="fixed inset-0 h-screen w-screen bg-gray-100 flex items-center justify-center overflow-hidden">
-
       {/* Mobile Frame Container (White background, shadow, max-w-md) */}
       <div className="w-full h-full max-w-md bg-slate-50 relative shadow-2xl flex flex-col overflow-hidden">
-
-        {/* Header - Sticky within the mobile frame */}
-        <header className="bg-white/80 backdrop-blur-md p-3 px-5 sticky top-0 z-50 border-b border-slate-100 flex justify-between items-center safe-area-top flex-none">
-          <div className="flex items-center w-full relative justify-center">
-            <button
-              onClick={() => navigate('/')}
-              className="absolute left-0 p-2 text-slate-600 hover:bg-slate-100 rounded-full transition-colors -ml-2"
-            >
-              <ChevronLeft className="w-6 h-6" />
-            </button>
-            <h1 className="text-lg font-bold text-slate-800">
-              계약서 미리보기
-            </h1>
-            <button
-              onClick={() => navigate('/')}
-              className="absolute right-0 p-2 text-slate-600 hover:bg-slate-100 rounded-full transition-colors -mr-2"
-            >
-              <Home className="w-6 h-6" />
-            </button>
-          </div>
-        </header>
+        {/* Header */}
+        <Header
+          title="계약서 미리보기"
+          showBackButton
+          showHomeButton
+          onBack={() => navigate("/")}
+        />
 
         {/* PDF Viewer Area */}
         <div
@@ -112,7 +97,6 @@ const Preview = () => {
 
         {/* Bottom Controls Layer - Absolute position within mobile frame */}
         <div className="absolute bottom-0 left-0 right-0 z-50 pointer-events-none">
-
           {/* Page Controls - Floating above button */}
           <div className="flex justify-center mb-4 pointer-events-auto">
             <div className="flex items-center bg-white/90 backdrop-blur-md px-4 py-2 rounded-full shadow-lg border border-slate-200 space-x-4">
@@ -124,7 +108,7 @@ const Preview = () => {
                 <ChevronLeft className="w-6 h-6" />
               </button>
               <span className="text-sm font-semibold font-mono text-slate-700">
-                {pageNumber} / {numPages || '-'}
+                {pageNumber} / {numPages || "-"}
               </span>
               <button
                 onClick={handleNext}
@@ -147,7 +131,6 @@ const Preview = () => {
             </button>
           </div>
         </div>
-
       </div>
     </div>
   );
