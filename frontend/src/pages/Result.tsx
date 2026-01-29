@@ -14,6 +14,7 @@ import { cn } from "../lib/utils";
 import { useStore } from "../store/useStore";
 import { downloadHighlightedReport, downloadReport } from "../api/contracts";
 import { useContractQueries } from "../hooks/useContractQueries";
+import type { AnalysisResultItem } from "../types/api";
 import { Document, Page, pdfjs } from "react-pdf";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -89,8 +90,15 @@ const Result = () => {
 
   // 이미 타이핑이 완료된 상태로 진입한 경우, 데이터가 오면 바로 표시
   useEffect(() => {
-    if (hasTypedSummary && analysisResult && !displayedSummary) {
-      setDisplayedSummary(analysisResult.summaryText);
+    if (
+      hasTypedSummary &&
+      analysisResult?.status === "COMPLETED" &&
+      !displayedSummary
+    ) {
+      const fullText = analysisResult.reportInfo
+        ? `안녕하세요! ${analysisResult.reportInfo.brandName} 계약서 분석을 완료했습니다.\n\n중요한 위험 조항 ${analysisResult.results.length}건이 발견되었습니다. 아래 내용을 확인해 보세요.`
+        : "계약서 분석이 완료되었습니다. 아래 조항들을 확인해 보세요.";
+      setDisplayedSummary(fullText);
       setIsTypingComplete(true);
     }
   }, [hasTypedSummary, analysisResult, displayedSummary]);
@@ -102,7 +110,7 @@ const Result = () => {
 
   // Modal State
   const [selectedLegalClause, setSelectedLegalClause] = useState<{
-    id: number;
+    id: string;
     title: string;
     content: string;
     law: string;
@@ -116,10 +124,17 @@ const Result = () => {
   }, [activeTab]);
 
   useEffect(() => {
-    if (activeTab === "report" && !hasTypedSummary && analysisResult) {
+    if (
+      activeTab === "report" &&
+      !hasTypedSummary &&
+      analysisResult?.status === "COMPLETED"
+    ) {
       setDisplayedSummary("");
       setIsTypingComplete(false);
-      const fullText = analysisResult.summaryText;
+      const fullText = analysisResult.reportInfo
+        ? `안녕하세요! ${analysisResult.reportInfo.brandName} 계약서 분석을 완료했습니다.\n\n중요한 위험 조항 ${analysisResult.results.length}건이 발견되었습니다. 아래 내용을 확인해 보세요.`
+        : "계약서 분석이 완료되었습니다. 아래 조항들을 확인해 보세요.";
+
       let currentIndex = 0;
 
       const timer = setInterval(() => {
@@ -179,15 +194,17 @@ const Result = () => {
     }
   };
 
-  const handleShowOriginal = (riskId: number) => {
-    const risk = (analysisResult?.risks || []).find((r) => r.id === riskId);
-    if (risk) {
+  const handleShowOriginal = (cid: string) => {
+    const resultItem = (analysisResult?.results || []).find(
+      (r: AnalysisResultItem) => r.cid === cid,
+    );
+    if (resultItem) {
       setSelectedLegalClause({
-        id: risk.id,
-        title: risk.title,
-        content: risk.content,
-        law: risk.law,
-        advice: risk.advice,
+        id: resultItem.cid,
+        title: resultItem.tagName,
+        content: resultItem.text,
+        law: resultItem.checkItem,
+        advice: resultItem.aiAnalysis,
       });
     }
   };
@@ -251,16 +268,19 @@ const Result = () => {
                       <h3 className="text-[15px] font-bold text-slate-800">
                         위험 조항{" "}
                         <span className="text-red-500">
-                          {analysisQuery.isLoading ? (
+                          {analysisQuery.isLoading ||
+                          analysisResult?.status === "ANALYZING" ? (
                             <span className="inline-block w-8 h-5 bg-slate-100 animate-pulse rounded align-middle mx-1" />
                           ) : (
-                            `${analysisResult?.totalRisks || 0}건`
+                            `${analysisResult?.results.length || 0}건`
                           )}
                         </span>
                         이 감지되었습니다
                       </h3>
                       <p className="text-xs text-slate-400 font-medium">
-                        전체 분석 완료
+                        {analysisResult?.status === "COMPLETED"
+                          ? "전체 분석 완료"
+                          : "AI가 분석하고 있어요..."}
                       </p>
                     </div>
                   </div>
@@ -273,10 +293,11 @@ const Result = () => {
                   {/* Summary Bubble (Standard Chat Bubble look) */}
                   <div className="bg-white p-5 rounded-[24px] rounded-tl-none border border-slate-200/60 shadow-sm relative transition-all duration-300">
                     <p className="text-[15px] text-slate-700 leading-relaxed font-medium whitespace-pre-wrap min-h-[3em]">
-                      {analysisQuery.isLoading ? (
+                      {analysisQuery.isLoading ||
+                      analysisResult?.status === "ANALYZING" ? (
                         <span className="flex items-center space-x-2 text-slate-400">
                           <RefreshCw className="w-4 h-4 animate-spin" />
-                          <span>분석 결과를 불러오는 중...</span>
+                          <span>분석 결과를 생성하고 있습니다...</span>
                         </span>
                       ) : (
                         displayedSummary || "요약 내용을 불러올 수 없습니다."
@@ -305,36 +326,44 @@ const Result = () => {
                   <motion.div
                     variants={containerVariants}
                     initial="hidden"
-                    animate={isTypingComplete ? "visible" : "hidden"}
+                    animate={
+                      isTypingComplete && analysisResult?.status === "COMPLETED"
+                        ? "visible"
+                        : "hidden"
+                    }
                     className="space-y-6"
                   >
-                    {(analysisResult?.risks || []).map((risk) => (
-                      <motion.div
-                        key={risk.id}
-                        variants={itemVariants}
-                        className="bg-white border-[4px] border-amber-300 rounded-[28px] p-5 shadow-lg shadow-amber-100/50 space-y-4"
-                      >
-                        <div className="flex items-center space-x-2 text-amber-600 font-black tracking-tight cursor-default">
-                          <AlertTriangle className="w-6 h-6 fill-amber-100" />
-                          <span className="text-lg">위험 조항 감지됨</span>
-                          <ChevronRight className="w-5 h-5 ml-auto text-amber-400" />
-                        </div>
-
-                        <div className="bg-slate-50 border border-slate-100 p-4 rounded-xl">
-                          <p className="text-[14px] text-slate-700 leading-relaxed font-medium">
-                            {risk.content}
-                          </p>
-                        </div>
-
-                        <button
-                          onClick={() => handleShowOriginal(risk.id)}
-                          className="w-full bg-gradient-to-r from-[#3b82f6] to-[#2563eb] text-white py-3.5 rounded-xl font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] flex items-center justify-center space-x-2"
+                    {(analysisResult?.results || []).map(
+                      (risk: AnalysisResultItem) => (
+                        <motion.div
+                          key={risk.cid}
+                          variants={itemVariants}
+                          className="bg-white border-[4px] border-amber-300 rounded-[28px] p-5 shadow-lg shadow-amber-100/50 space-y-4"
                         >
-                          <FileText className="w-4 h-4" />
-                          <span>상세 분석 보기</span>
-                        </button>
-                      </motion.div>
-                    ))}
+                          <div className="flex items-center space-x-2 text-amber-600 font-black tracking-tight cursor-default">
+                            <AlertTriangle className="w-6 h-6 fill-amber-100" />
+                            <span className="text-lg">
+                              {risk.tagName} 감지됨
+                            </span>
+                            <ChevronRight className="w-5 h-5 ml-auto text-amber-400" />
+                          </div>
+
+                          <div className="bg-slate-50 border border-slate-100 p-4 rounded-xl">
+                            <p className="text-[14px] text-slate-700 leading-relaxed font-medium">
+                              {risk.text}
+                            </p>
+                          </div>
+
+                          <button
+                            onClick={() => handleShowOriginal(risk.cid)}
+                            className="w-full bg-gradient-to-r from-[#3b82f6] to-[#2563eb] text-white py-3.5 rounded-xl font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] flex items-center justify-center space-x-2"
+                          >
+                            <FileText className="w-4 h-4" />
+                            <span>상세 분석 보기</span>
+                          </button>
+                        </motion.div>
+                      ),
+                    )}
                   </motion.div>
                 </div>
               </div>
