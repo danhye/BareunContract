@@ -12,7 +12,8 @@ import {
 } from "lucide-react";
 import { cn } from "../lib/utils";
 import { useStore } from "../store/useStore";
-import { downloadReport } from "../api/contracts";
+import { downloadHighlightedReport, downloadReport } from "../api/contracts";
+import { useContractQueries } from "../hooks/useContractQueries";
 import { Document, Page, pdfjs } from "react-pdf";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -43,35 +44,6 @@ const PdfSkeleton = ({ width }: { width: number }) => (
   </div>
 );
 
-// Mock Data matching the image style
-const reportData = {
-  totalRisks: 3,
-  summaryText:
-    "안녕하세요! 계약서 분석을 완료했습니다. '프랜차이즈 가맹 계약서'를 철저히 검토했습니다.\n\n중요한 위험 조항 2건이 발견되었습니다. 영업지역 보호 및 위약금 관련 내용입니다. 아래 조항들을 확인해보세요.",
-  risks: [
-    {
-      id: 1,
-      title: "영업지역 보호 조항 미비",
-      content:
-        "제 2조 (영업지역) 가맹본부는 가맹점사업자의 영업지역을 설정하지 않으며, 인근 지역에 신규 가맹점을 설립할 수 있다.",
-      law: "가맹사업법 제12조",
-      advice:
-        "이 조항은 가맹점의 상권을 전혀 보호하지 않고 있습니다. 반드시 일정한 영업지역을 설정하고 독점권을 보장받도록 수정해야 합니다.",
-      page: 1,
-    },
-    {
-      id: 2,
-      title: "과도한 위약금 감지",
-      content:
-        "제 4조 (위약금) 가맹점사업자가 계약 기간 중 중도 해지할 경우, 잔여 기간 로열티의 300%를 위약금으로 지불해야 한다.",
-      law: "공정거래법 제23조",
-      advice:
-        "표준 계약서 대비 위약금이 지나치게 높습니다. 통상적인 수준(잔여 기간 10~20%)으로 낮추거나 삭제를 요청하는 것이 좋습니다.",
-      page: 2,
-    },
-  ],
-};
-
 const containerVariants = {
   hidden: { opacity: 0 },
   visible: {
@@ -98,14 +70,30 @@ const itemVariants = {
 const Result = () => {
   const { file, hasTypedSummary, setHasTypedSummary, contractId, accessToken } =
     useStore();
+
+  const { analysisQuery, highlightQuery } = useContractQueries(
+    contractId,
+    accessToken,
+  );
+  const analysisResult = analysisQuery.data;
+  const highlightedFile = highlightQuery.data;
+  const isFetchingHighlight = highlightQuery.isLoading;
+
   const resultRef = useRef<HTMLDivElement>(null);
   const pdfContainerRef = useRef<HTMLDivElement>(null);
   const [activeTab, setActiveTab] = useState<"report" | "pdf">("report");
   const [isDownloading, setIsDownloading] = useState(false);
-  const [displayedSummary, setDisplayedSummary] = useState(
-    hasTypedSummary ? reportData.summaryText : "",
-  );
+  const [isDownloadingHighlight, setIsDownloadingHighlight] = useState(false);
+  const [displayedSummary, setDisplayedSummary] = useState("");
   const [isTypingComplete, setIsTypingComplete] = useState(hasTypedSummary);
+
+  // 이미 타이핑이 완료된 상태로 진입한 경우, 데이터가 오면 바로 표시
+  useEffect(() => {
+    if (hasTypedSummary && analysisResult && !displayedSummary) {
+      setDisplayedSummary(analysisResult.summaryText);
+      setIsTypingComplete(true);
+    }
+  }, [hasTypedSummary, analysisResult, displayedSummary]);
 
   // PDF State
   const [pdfNumPages, setPdfNumPages] = useState<number>(0);
@@ -128,10 +116,10 @@ const Result = () => {
   }, [activeTab]);
 
   useEffect(() => {
-    if (activeTab === "report" && !hasTypedSummary) {
+    if (activeTab === "report" && !hasTypedSummary && analysisResult) {
       setDisplayedSummary("");
       setIsTypingComplete(false);
-      const fullText = reportData.summaryText;
+      const fullText = analysisResult.summaryText;
       let currentIndex = 0;
 
       const timer = setInterval(() => {
@@ -147,7 +135,7 @@ const Result = () => {
 
       return () => clearInterval(timer);
     }
-  }, [activeTab, hasTypedSummary, setHasTypedSummary]);
+  }, [activeTab, hasTypedSummary, setHasTypedSummary, analysisResult]);
 
   const downloadPDF = async () => {
     if (!contractId || !accessToken || isDownloading) return;
@@ -170,8 +158,29 @@ const Result = () => {
     }
   };
 
+  const downloadHighlightedPDF = async () => {
+    if (!contractId || !accessToken || isDownloadingHighlight) return;
+    setIsDownloadingHighlight(true);
+
+    try {
+      const blob = await downloadHighlightedReport(contractId, accessToken);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `highlighted_contract_${new Date().toLocaleDateString()}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (error) {
+      console.error("Highlighted PDF download failed:", error);
+    } finally {
+      setIsDownloadingHighlight(false);
+    }
+  };
+
   const handleShowOriginal = (riskId: number) => {
-    const risk = reportData.risks.find((r) => r.id === riskId);
+    const risk = (analysisResult?.risks || []).find((r) => r.id === riskId);
     if (risk) {
       setSelectedLegalClause({
         id: risk.id,
@@ -242,7 +251,11 @@ const Result = () => {
                       <h3 className="text-[15px] font-bold text-slate-800">
                         위험 조항{" "}
                         <span className="text-red-500">
-                          {reportData.totalRisks}건
+                          {analysisQuery.isLoading ? (
+                            <span className="inline-block w-8 h-5 bg-slate-100 animate-pulse rounded align-middle mx-1" />
+                          ) : (
+                            `${analysisResult?.totalRisks || 0}건`
+                          )}
                         </span>
                         이 감지되었습니다
                       </h3>
@@ -260,7 +273,14 @@ const Result = () => {
                   {/* Summary Bubble (Standard Chat Bubble look) */}
                   <div className="bg-white p-5 rounded-[24px] rounded-tl-none border border-slate-200/60 shadow-sm relative transition-all duration-300">
                     <p className="text-[15px] text-slate-700 leading-relaxed font-medium whitespace-pre-wrap min-h-[3em]">
-                      {displayedSummary}
+                      {analysisQuery.isLoading ? (
+                        <span className="flex items-center space-x-2 text-slate-400">
+                          <RefreshCw className="w-4 h-4 animate-spin" />
+                          <span>분석 결과를 불러오는 중...</span>
+                        </span>
+                      ) : (
+                        displayedSummary || "요약 내용을 불러올 수 없습니다."
+                      )}
                     </p>
                     {/* SVG Tail for Pixel Perfection */}
                     <div className="absolute top-[-1px] left-[-11px] w-[12px] h-[12px] pointer-events-none">
@@ -288,7 +308,7 @@ const Result = () => {
                     animate={isTypingComplete ? "visible" : "hidden"}
                     className="space-y-6"
                   >
-                    {reportData.risks.map((risk) => (
+                    {(analysisResult?.risks || []).map((risk) => (
                       <motion.div
                         key={risk.id}
                         variants={itemVariants}
@@ -328,8 +348,37 @@ const Result = () => {
               className="absolute inset-0 bg-slate-100 flex flex-col"
               ref={pdfContainerRef}
             >
+              {/* Highlight Download Header */}
+              <div className="px-6 py-4 bg-white border-b border-slate-100 flex items-center justify-between flex-none sticky top-0 z-10 shadow-sm">
+                <div className="flex items-center space-x-2">
+                  <FileText className="w-5 h-5 text-blue-600" />
+                  <span className="text-sm font-bold text-slate-700">
+                    주의해서 보실 곳을 표시했어요.
+                  </span>
+                </div>
+                <button
+                  onClick={downloadHighlightedPDF}
+                  disabled={!highlightedFile || isDownloadingHighlight}
+                  className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center space-x-2 transition-all active:scale-[0.98] disabled:opacity-50 shadow-md shadow-blue-100"
+                >
+                  {isDownloadingHighlight ? (
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" />
+                  )}
+                  <span>PDF 다운로드</span>
+                </button>
+              </div>
               <div className="w-full h-full overflow-auto pt-4 pb-32">
-                {file ? (
+                {isFetchingHighlight ? (
+                  <div
+                    className={cn(
+                      "flex flex-col min-w-full w-fit items-center",
+                    )}
+                  >
+                    <PdfSkeleton width={pdfContainerWidth || 390} />
+                  </div>
+                ) : highlightedFile || file ? (
                   <div
                     className={cn(
                       "flex flex-col min-w-full w-fit",
@@ -338,7 +387,7 @@ const Result = () => {
                   >
                     <div className="shadow-2xl bg-white shrink-0 w-fit">
                       <Document
-                        file={file}
+                        file={highlightedFile || file}
                         onLoadSuccess={({ numPages }) =>
                           setPdfNumPages(numPages)
                         }
@@ -510,12 +559,12 @@ const Result = () => {
       </AnimatePresence>
 
       {/* Persistent Floating Download Button */}
-      <div className="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-slate-50 via-slate-50 to-transparent pointer-events-none">
+      <div className="absolute bottom-0 left-0 right-0 px-6 pt-4 pb-4 bg-gradient-to-t from-slate-50 via-slate-50 to-transparent pointer-events-none">
         <button
           onClick={downloadPDF}
           disabled={isDownloading}
           className={cn(
-            "w-full bg-[#1e293b] text-white h-16 rounded-full font-black shadow-2xl flex items-center justify-center space-x-3 hover:bg-slate-800 transition-all active:scale-[0.98] pointer-events-auto ring-4 ring-white/30",
+            "w-full bg-[#1e293b] text-white h-14 rounded-full font-black shadow-2xl flex items-center justify-center space-x-3 hover:bg-slate-800 transition-all active:scale-[0.98] pointer-events-auto ring-4 ring-white/30",
             isDownloading && "opacity-75 cursor-not-allowed",
           )}
         >

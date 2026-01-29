@@ -39,3 +39,20 @@ export const downloadReport = async (
 
   return response.data;
 };
+
+export const downloadHighlightedReport = async (
+  contractId: string,
+  accessToken: string,
+): Promise<Blob> => {
+  const response = await axios.get(
+    `${API_BASE_URL}/contracts/${contractId}/download/highlight`,
+    {
+      headers: {
+        "X-ACCESS-TOKEN": accessToken,
+      },
+      responseType: "blob",
+    },
+  );
+
+  return response.data;
+};
