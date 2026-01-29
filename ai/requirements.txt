@@ -1,0 +1,6 @@
+fastapi
+uvicorn
+python-dotenv
+requests
+qdrant-client==1.9.0
+tqdm
