@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Scan, Search, BrainCircuit, CheckCircle } from "lucide-react";
 import { useStore } from "../store/useStore";
+import { useContractQueries } from "../hooks/useContractQueries";
 
 const AnalysisLoading = () => {
   const navigate = useNavigate();
@@ -10,24 +11,40 @@ const AnalysisLoading = () => {
   const [progress, setProgress] = useState(0);
   const [statusText, setStatusText] = useState("계약서 스캔 중...");
 
+  const { contractId, accessToken } = useStore();
+  const { analysisQuery } = useContractQueries(contractId, accessToken);
+  const analysisStatus = analysisQuery.data?.status;
+
   useEffect(() => {
     setIsAnalyzing(true);
 
-    // Progress Simulation
     const interval = setInterval(() => {
       setProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(interval);
-          return 100;
+        // 1. 완료 상태일 때: 100%까지 부드럽게 가속
+        if (analysisStatus === "COMPLETED") {
+          if (prev >= 100) {
+            clearInterval(interval);
+            return 100;
+          }
+          const remaining = 100 - prev;
+          const acceleration = Math.max(remaining * 0.1, 0.5);
+          return Math.min(prev + acceleration, 100);
         }
-        // Varying speed for realism
-        const increment = Math.random() * 2 + 0.5;
-        return Math.min(prev + increment, 100);
+
+        // 2. 분석 진행 중일 때
+        if (prev < 80) {
+          // 80%까지는 적당한 속도로 증가
+          return prev + Math.random() * 0.5 + 0.3;
+        } else {
+          // 80% 이후부터는 99.9%를 향해 점진적으로 느려짐 (절대 멈추지 않음)
+          const distanceToLimit = 99.9 - prev;
+          return prev + distanceToLimit * 0.05;
+        }
       });
     }, 50);
 
     return () => clearInterval(interval);
-  }, [setIsAnalyzing]);
+  }, [setIsAnalyzing, analysisStatus]);
 
   useEffect(() => {
     if (progress < 30) {
@@ -40,12 +57,12 @@ const AnalysisLoading = () => {
       setStatusText("분석 마무리 중...");
     }
 
-    if (progress >= 100) {
+    if (progress >= 100 && analysisStatus === "COMPLETED") {
       setTimeout(() => {
         navigate("/result");
       }, 500);
     }
-  }, [progress, navigate]);
+  }, [progress, navigate, analysisStatus]);
 
   return (
     <div className="min-h-screen bg-gray-100 flex flex-col items-center justify-center">

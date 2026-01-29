@@ -1,4 +1,5 @@
-import { http, HttpResponse } from "msw";
+import { http, HttpResponse, delay } from "msw";
+import { DUMMY_PDF_BASE64, MOCK_ANALYSIS_REPORT } from "./mockData";
 
 const base64ToUint8Array = (base64: string) => {
   const binaryString = atob(base64);
@@ -9,9 +10,8 @@ const base64ToUint8Array = (base64: string) => {
   return bytes;
 };
 
-// 검증된 최소 사양 1페이지 PDF (Warning 없음)
-const DUMMY_PDF_BASE64 =
-  "JVBERi0xLjcKMSAwIG9iaiA8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMiAwIFI+PmVuZG9iaiAyIDAgb2JqIDw8L1R5cGUvUGFnZXMvS2lkc1szIDAgUl0vQ291bnQgMT4+ZW5kb2JqIDMgMCBvYmogPDwvVHlwZS9QYWdlL1BhcmVudCAyIDAgUi9NZWRpYUJveFswIDAgNjEyIDc5Ml0vUmVzb3VyY2VzPDwvRm9udDw8L0YxIDQgMCBSPj4+Pi9Db250ZW50cyA1IDAgUj4+ZW5kb2JqIDQgMCBvYmogPDwvVHlwZS9Gb250L1N1YnR5cGUvVHlwZTEvQmFzZUZvbnQvSGVsdmV0aWNhPj5lbmRvYmogNSAwIG9iaiA8PC9MZW5ndGggNDQ+PnN0cmVhbQpCVC9GMSAyNCBUZiAxMDAgNzAwIFRkIChBSSBBbmFseXNpcyBSZXBvcnQpIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDYKMDAwMDAwMDAwMCA2NTUzNSBmCjAwMDAwMDAwMDkgMDAwMDAgbgowMDAwMDAwMDU2IDAwMDAwIG4KMDAwMDAwMDExMSAwMDAwMCBuCjAwMDAwMDAyMTIgMDAwMDAgbgowMDAwMDAwMjg0IDAwMDAwIG4KdHJhaWxlcgo8PC9TaXplIDYvUm9vdCAxIDAgUj4+CnN0YXJ0eHJlZgozNzgKJSVFT0YK";
+// 분석 상태 추적을 위한 맵 (데모용)
+const analysisStatusMap = new Map<string, number>();
 
 export const handlers = [
   http.post("/api/contracts/upload", async ({ request }) => {
@@ -133,4 +133,84 @@ export const handlers = [
       });
     },
   ),
+
+  http.get("/api/contracts/:contractId/report", async ({ request, params }) => {
+    const { contractId } = params as { contractId: string };
+    const accessToken = request.headers.get("X-ACCESS-TOKEN");
+
+    // 네트워크 지연 시뮬레이션 (1초)
+    await delay(1000);
+
+    // 401 Unauthorized: 접근 토큰 오류
+    if (!accessToken) {
+      return HttpResponse.json(
+        {
+          errorCode: "UNAUTHORIZED",
+          message: "접근 토큰 오류",
+          path: `/api/contracts/${contractId}/report`,
+          timestamp: new Date().toISOString(),
+        },
+        { status: 401 },
+      );
+    }
+
+    // 404 Not Found: 계약서 없음 / 만료
+    if (contractId === "c_error_404") {
+      return HttpResponse.json(
+        {
+          errorCode: "NOT_FOUND",
+          message: "계약서 없음 / 만료",
+          path: `/api/contracts/${contractId}/report`,
+          timestamp: new Date().toISOString(),
+        },
+        { status: 404 },
+      );
+    }
+
+    // 409 Conflict: 분석 미완료
+    if (contractId === "c_error_409") {
+      return HttpResponse.json(
+        {
+          errorCode: "CONFLICT",
+          message: "분석 미완료",
+          path: `/api/contracts/${contractId}/report`,
+          timestamp: new Date().toISOString(),
+        },
+        { status: 409 },
+      );
+    }
+
+    // 500 Internal Server Error: 서버 내부 오류 발생
+    if (contractId === "c_error_500") {
+      return HttpResponse.json(
+        {
+          errorCode: "INTERNAL_SERVER_ERROR",
+          message: "서버 내부 오류 발생",
+          path: `/api/contracts/${contractId}/report`,
+          timestamp: new Date().toISOString(),
+        },
+        { status: 500 },
+      );
+    }
+
+    // 폴링 시뮬레이션: 3번째 요청부터 COMPLETED 반환
+    const count = (analysisStatusMap.get(contractId) || 0) + 1;
+    analysisStatusMap.set(contractId, count);
+
+    if (count < 3) {
+      return HttpResponse.json({
+        contractId,
+        status: "ANALYZING",
+        fileName: "2026_가맹계약서_원본.pdf",
+        reportInfo: null,
+        results: [],
+        finalChecklist: null, // 초기값 null
+      });
+    }
+
+    return HttpResponse.json({
+      contractId,
+      ...MOCK_ANALYSIS_REPORT,
+    });
+  }),
 ];
