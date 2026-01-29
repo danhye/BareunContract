@@ -39,8 +39,11 @@ public class ContractUploadService {
     public ContractUploadResponse upload(MultipartFile file, String filename) {
         validatePdf(file);
 
-        // contractId 생성
-        UUID contractId = UUID.randomUUID();
+        // Contract 엔티티를 먼저 저장해 ID 확보
+        Contract contract = Contract.create(filename, "");
+        contractRepository.save(contract);
+        UUID contractId = contract.getId();
+        System.out.println("[upload] contractId=" + contractId + ", filename=" + filename);
 
         // 파일 저장
         String path;
@@ -58,8 +61,7 @@ public class ContractUploadService {
         // AccessToken Redis 저장
         tokenRepository.save(accessToken, contractId);
 
-        Contract contract = Contract.create(filename, path);
-        contractRepository.save(contract);
+        contract.setOriginPath(path);
 
         try {
             List<AnalysisData> extractedChunks = pdfExtractor.process(savedFile, contract);
@@ -83,4 +85,3 @@ public class ContractUploadService {
         }
     
 }
-

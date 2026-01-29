@@ -38,7 +38,7 @@ public class AnalysisData extends BaseEntity {
     @Column(name = "하이라이트_좌표", columnDefinition = "jsonb", nullable = false)
     private List<Map<String, Object>> highlightCoords;
 
-    @Column(name = "계약_문항_조", length = 30)
+    @Column(name = "계약_문항_조", length = 255)
     private String label;
 
     @Column(name = "AI_분석_결과", columnDefinition = "TEXT")
