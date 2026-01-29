@@ -16,6 +16,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class PdfExtractor {
     private final TableExtractor tableExtractor;
+    private final MaskingProcessor maskingProcessor;
 
     private static final Pattern PATTERN_ARTICLE = Pattern.compile("^\\s*제\\s*\\d+\\s*조");
     private static final Pattern PATTERN_PARA = Pattern.compile("^\\s*([①-⑮❶-❿])");
@@ -81,10 +82,15 @@ public class PdfExtractor {
     }
 
     private AnalysisData mapToEntity(String label, List<LineBox> lines, Contract contract, int order) {
+        String rawContent = lines.stream()
+                .map(LineBox::text)
+                .collect(Collectors.joining("\n"));
+        String maskedContent = maskingProcessor.mask(rawContent);
+
         return AnalysisData.builder()
                 .chunkId(UUID.randomUUID())
                 .contract(contract)
-                .content(lines.stream().map(LineBox::text).collect(Collectors.joining("\n")))
+                .content(maskedContent)
                 .label(label)
                 .order(order)
                 .pageNo(lines.isEmpty() ? 0 : lines.get(0).pageNo())
