@@ -8,6 +8,7 @@ import com.bareun.contract.document.dto.response.FinalChecklistResponseDto;
 import com.bareun.contract.document.dto.response.ReportInfoResponseDto;
 import com.bareun.contract.document.mock.MockContractStorage;
 import com.bareun.contract.document.service.PdfHighlightService;
+import com.bareun.contract.document.service.PdfReportService;
 import com.bareun.contract.global.response.CommonResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.FileSystemResource;
@@ -32,6 +33,8 @@ public class ContractController {
     private final MockContractStorage storage;
     // PDF 하이라이트 생성 서비스
     private final PdfHighlightService pdfService;
+    // PDF 리포트 생성 서비스
+    private final PdfReportService pdfReportService;
 
     // 계약서 분석 리포트 조회 (없으면 ANALYZING 반환)
     @GetMapping("/{contractId}/report")
@@ -65,6 +68,24 @@ public class ContractController {
                 .header(
                         HttpHeaders.CONTENT_DISPOSITION,
                         "attachment; filename=\"hightligted_contract_" + contractId + ".pdf\""
+                )
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(new FileSystemResource(pdf));
+    }
+
+    @GetMapping("/{contractId}/download/report")
+    public ResponseEntity<Resource> downloadReport(
+            @PathVariable java.util.UUID contractId,
+            @RequestHeader("X-ACCESS-TOKEN") String token
+    ) throws IOException {
+
+        File pdf = pdfReportService.generateReportPdf(contractId);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"analysis_report_" + contractId + ".pdf\""
                 )
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .body(new FileSystemResource(pdf));
