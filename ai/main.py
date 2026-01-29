@@ -1,0 +1,32 @@
+# ai/main.py
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+from typing import List, Dict, Any
+import os
+from dotenv import load_dotenv 
+from rag_output import analyze_contract_with_rag 
+
+app = FastAPI()
+load_dotenv()
+# 태그화 마치고 2번쨰 요청 데이터 모델
+class ContractRequest(BaseModel):
+    input_chunks: List[Dict[str, Any]] 
+
+@app.post("/우리가 정한 endpoint")
+def analyze_contract(request: ContractRequest): #이부분에 ContractRequest지우고 민서님이 요청받을 input 클래스로 대체
+    try:
+        # 1. API 키 가져오기 (환경변수나 .env에서)
+        api_key = os.getenv("GMS_KEY")
+        if not api_key:
+            raise ValueError("GMS_KEY가 없습니다! .env 파일을 확인해주세요.")
+        
+        # 2. 민서님 함수
+        minseo=minseo(request.input_chunks)
+        # 3. RAG 함수 실행
+        result = analyze_contract_with_rag(minseo, api_key)
+        
+        return result
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))

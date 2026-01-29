@@ -44,27 +44,21 @@ pipeline {
 
     } 
 
+        
+
+    
+    
     // [결과 알림]
     post {
         success {
             script {
-                // username과 icon_url을 추가했습니다. (메시지 내용은 기존과 동일)
-                def msg = """{
-                    "username": "Jenkins Bot",
-                    "icon_url": "https://www.jenkins.io/images/logos/jenkins/Headshot.png",
-                    "text": "✅ **[빌드 성공]** 🎉\\n- **프로젝트:** ${env.JOB_NAME}\\n- **브랜치:** ${env.GIT_BRANCH_NAME}\\n- **작성자:** ${env.GIT_AUTHOR}\\n- **커밋:** ${env.GIT_MSG}"
-                }"""
+                def msg = """{"text": "✅ **[빌드 성공]** 🎉\\n- **프로젝트:** ${env.JOB_NAME}\\n- **브랜치:** ${env.GIT_BRANCH_NAME}\\n- **작성자:** ${env.GIT_AUTHOR}\\n- **커밋:** ${env.GIT_MSG}"}"""
                 sh "curl -i -X POST -H 'Content-Type: application/json' -d '${msg}' ${MM_WEBHOOK_URL}"
             }
         }
         failure {
             script {
-                // username과 icon_url을 추가했습니다. (메시지 내용은 기존과 동일)
-                def msg = """{
-                    "username": "Jenkins Bot",
-                    "icon_url": "https://www.jenkins.io/images/logos/jenkins/Headshot.png",
-                    "text": "❌ **[빌드 실패]** ㅠㅠ\\n- **프로젝트:** ${env.JOB_NAME}\\n- **브랜치:** ${env.GIT_BRANCH_NAME}\\n- **작성자:** ${env.GIT_AUTHOR}\\n- **로그확인:** ${env.BUILD_URL}console"
-                }"""
+                def msg = """{"text": "❌ **[빌드 실패]** ㅠㅠ\\n- **프로젝트:** ${env.JOB_NAME}\\n- **브랜치:** ${env.GIT_BRANCH_NAME}\\n- **작성자:** ${env.GIT_AUTHOR}\\n- **로그확인:** ${env.BUILD_URL}console"}"""
                 sh "curl -i -X POST -H 'Content-Type: application/json' -d '${msg}' ${MM_WEBHOOK_URL}"
             }
         }
