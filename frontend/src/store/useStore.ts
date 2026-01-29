@@ -30,6 +30,8 @@ interface AppState {
 
   hasTypedSummary: boolean;
   setHasTypedSummary: (typed: boolean) => void;
+
+  resetAnalysisData: () => void;
 }
 
 export const useStore = create<AppState>((set) => ({
@@ -55,4 +57,14 @@ export const useStore = create<AppState>((set) => ({
 
   hasTypedSummary: false,
   setHasTypedSummary: (hasTypedSummary) => set({ hasTypedSummary }),
+
+  resetAnalysisData: () =>
+    set({
+      file: null,
+      contractId: null,
+      accessToken: null,
+      isAnalyzing: false,
+      hasTypedSummary: false,
+      chatMessages: [],
+    }),
 }));

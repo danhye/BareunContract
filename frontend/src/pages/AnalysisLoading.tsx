@@ -1,148 +1,310 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
-import { Scan, Search, BrainCircuit, CheckCircle } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Search,
+  FileText,
+  Lightbulb,
+  CheckCircle2,
+  Scan,
+  BrainCircuit,
+} from "lucide-react";
 import { useStore } from "../store/useStore";
 import { useContractQueries } from "../hooks/useContractQueries";
 
+const TIPS = [
+  {
+    title: "인테리어 강요",
+    content:
+      "합리적 사유 없는 인테리어 공사 강요는 가맹사업법 위반 소지가 있습니다.",
+  },
+  {
+    title: "영업지역 보호",
+    content:
+      "계약서에 영업지역이 명시되지 않으면 인근 동일 브랜드 출점을 막기 어렵습니다.",
+  },
+  {
+    title: "부당한 위약금",
+    content:
+      "실제 손해를 과도하게 초과하는 위약금은 감액 대상이 될 수 있습니다.",
+  },
+  {
+    title: "계약 갱신권",
+    content:
+      "특별한 사유가 없다면 가맹점주는 총 10년까지 계약 갱신을 요구할 수 있습니다.",
+  },
+  {
+    title: "광고·판촉비",
+    content:
+      "사전 동의나 계약 근거 없는 광고·판촉비 청구는 문제가 될 수 있습니다.",
+  },
+  {
+    title: "정보공개서",
+    content:
+      "계약 14일 전 정보공개서를 받지 못했다면 계약 취소를 검토할 수 있습니다.",
+  },
+];
+
+const LOADING_STEPS = [
+  "문서 구조 파악 중...",
+  "위험 조항 스캔 중...",
+  "법률 AI 분석 수행 중...",
+  "분석 마무리 중...",
+];
+
 const AnalysisLoading = () => {
   const navigate = useNavigate();
-  const { setIsAnalyzing } = useStore();
-  const [progress, setProgress] = useState(0);
-  const [statusText, setStatusText] = useState("계약서 스캔 중...");
+  const { setIsAnalyzing, contractId, accessToken } = useStore();
 
-  const { contractId, accessToken } = useStore();
   const { analysisQuery } = useContractQueries(contractId, accessToken);
   const analysisStatus = analysisQuery.data?.status;
+  const isCompleted = analysisStatus === "COMPLETED";
+
+  const [currentTipIndex, setCurrentTipIndex] = useState(0);
+  const [currentStepIndex, setCurrentStepIndex] = useState(0);
 
   useEffect(() => {
     setIsAnalyzing(true);
 
-    const interval = setInterval(() => {
-      setProgress((prev) => {
-        // 1. 완료 상태일 때: 100%까지 부드럽게 가속
-        if (analysisStatus === "COMPLETED") {
-          if (prev >= 100) {
-            clearInterval(interval);
-            return 100;
-          }
-          const remaining = 100 - prev;
-          const acceleration = Math.max(remaining * 0.1, 0.5);
-          return Math.min(prev + acceleration, 100);
-        }
+    // 팁 롤링 인터벌 (4초마다 변경)
+    const tipInterval = setInterval(() => {
+      setCurrentTipIndex((prev) => (prev + 1) % TIPS.length);
+    }, 4000);
 
-        // 2. 분석 진행 중일 때
-        if (prev < 80) {
-          // 80%까지는 적당한 속도로 증가
-          return prev + Math.random() * 0.5 + 0.3;
-        } else {
-          // 80% 이후부터는 99.9%를 향해 점진적으로 느려짐 (절대 멈추지 않음)
-          const distanceToLimit = 99.9 - prev;
-          return prev + distanceToLimit * 0.05;
+    // 로딩 단계 텍스트 변경 (3초마다)
+    const stepInterval = setInterval(() => {
+      setCurrentStepIndex((prev) => {
+        if (prev < LOADING_STEPS.length - 1) {
+          return prev + 1;
         }
+        return prev;
       });
-    }, 50);
+    }, 3000);
 
-    return () => clearInterval(interval);
-  }, [setIsAnalyzing, analysisStatus]);
+    return () => {
+      clearInterval(tipInterval);
+      clearInterval(stepInterval);
+    };
+  }, [setIsAnalyzing]);
 
   useEffect(() => {
-    if (progress < 30) {
-      setStatusText("문서 구조 파악 중...");
-    } else if (progress < 60) {
-      setStatusText("위험 조항 스캔 중...");
-    } else if (progress < 90) {
-      setStatusText("법률 AI 분석 수행 중...");
-    } else {
-      setStatusText("분석 마무리 중...");
-    }
-
-    if (progress >= 100 && analysisStatus === "COMPLETED") {
-      setTimeout(() => {
+    if (isCompleted) {
+      // 분석 완료 시 잠시 대기 후 이동 (애니메이션 여유)
+      const timer = setTimeout(() => {
         navigate("/result");
-      }, 500);
+      }, 1500);
+      return () => clearTimeout(timer);
     }
-  }, [progress, navigate, analysisStatus]);
+  }, [isCompleted, navigate]);
+
+  const renderStepIcon = () => {
+    switch (currentStepIndex) {
+      case 0: // 문서 구조 파악
+        return (
+          <motion.div
+            key="step1"
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.8 }}
+            className="absolute z-20"
+          >
+            <Scan
+              className="w-20 h-20 text-blue-600 drop-shadow-2xl"
+              strokeWidth={2}
+            />
+          </motion.div>
+        );
+      case 1: // 위험 조항 스캔 (돋보기)
+        return (
+          <motion.div
+            key="step2"
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{
+              opacity: 1,
+              scale: 1,
+              x: [-10, 10, -10],
+              y: [-10, 10, -5],
+            }}
+            transition={{
+              opacity: { duration: 0.3 },
+              x: { duration: 2, repeat: Infinity, ease: "easeInOut" },
+              y: { duration: 2, repeat: Infinity, ease: "easeInOut" },
+            }}
+            className="absolute z-20"
+          >
+            <Search
+              className="w-20 h-20 text-purple-600 drop-shadow-2xl"
+              strokeWidth={2}
+            />
+          </motion.div>
+        );
+      case 2: // 법률 AI 분석 (뇌/회로)
+        return (
+          <motion.div
+            key="step3"
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.8 }}
+            className="absolute z-20"
+          >
+            <BrainCircuit
+              className="w-20 h-20 text-indigo-600 drop-shadow-2xl animate-pulse"
+              strokeWidth={2}
+            />
+          </motion.div>
+        );
+      default: // 마무리 (문서)
+        return (
+          <motion.div
+            key="step4"
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.8 }}
+            className="absolute z-20"
+          >
+            <FileText
+              className="w-20 h-20 text-slate-600 drop-shadow-2xl"
+              strokeWidth={2}
+            />
+          </motion.div>
+        );
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-gray-100 flex flex-col items-center justify-center">
-      <div className="w-full h-full min-h-screen bg-slate-50 relative max-w-md shadow-2xl flex flex-col items-center justify-center overflow-hidden">
-        {/* Background Animation */}
-        <div className="absolute inset-0 bg-blue-50/50 z-0">
-          <div className="absolute top-1/4 left-10 w-32 h-32 bg-blue-300/20 rounded-full blur-3xl animate-pulse"></div>
-          <div className="absolute bottom-1/4 right-10 w-40 h-40 bg-purple-300/20 rounded-full blur-3xl animate-pulse delay-1000"></div>
+    <div className="fixed inset-0 h-screen w-screen bg-gray-100 flex items-center justify-center overflow-hidden">
+      <div className="w-full h-full max-w-md bg-slate-50 relative shadow-2xl flex flex-col items-center justify-center overflow-hidden">
+        {/* Background Ambience */}
+        <div className="absolute inset-0 z-0">
+          <div className="absolute top-10 left-10 w-64 h-64 bg-blue-100/40 rounded-full blur-3xl animate-pulse" />
+          <div className="absolute bottom-10 right-10 w-80 h-80 bg-indigo-100/40 rounded-full blur-3xl animate-pulse delay-1000" />
         </div>
 
-        {/* Main Content */}
-        <div className="relative z-10 flex flex-col items-center space-y-10 px-6 w-full">
-          {/* Scanner Animation */}
-          <div className="relative w-32 h-32 flex items-center justify-center">
-            {/* Rings */}
-            <motion.div
-              className="absolute inset-0 border-4 border-blue-100 rounded-full"
-              animate={{ scale: [1, 1.2, 1], opacity: [0.5, 0, 0.5] }}
-              transition={{ duration: 2, repeat: Infinity }}
-            />
-            <motion.div
-              className="absolute inset-0 border-4 border-blue-200 rounded-full"
-              animate={{ scale: [1, 1.1, 1], opacity: [0.8, 0, 0.8] }}
-              transition={{ duration: 2, repeat: Infinity, delay: 0.5 }}
-            />
+        <div className="relative z-10 w-full max-w-md h-full px-6 flex flex-col justify-between items-center py-12">
+          {/* Top Section: Centered Icon & Text */}
+          <div className="flex-1 w-full flex flex-col items-center justify-center space-y-6">
+            {/* 1. Main Animation Area */}
+            <div className="relative w-40 h-40 flex items-center justify-center">
+              <AnimatePresence mode="wait">
+                {!isCompleted ? (
+                  // --- Analyzing State Icons ---
+                  <motion.div
+                    key="analyzing-container"
+                    exit={{
+                      opacity: 0,
+                      scale: 0.5,
+                      transition: { duration: 0.3 },
+                    }}
+                    className="relative w-full h-full flex items-center justify-center"
+                  >
+                    {/* Background Document Icon (Static base) */}
+                    <div className="absolute inset-0 flex items-center justify-center opacity-30 scale-110">
+                      <div className="w-32 h-32 bg-white rounded-3xl border border-blue-100 shadow-inner flex items-center justify-center">
+                        <div className="w-20 h-2 bg-slate-100 rounded mb-20 ml-2" />
+                      </div>
+                    </div>
 
-            {/* Icons changing based on progress */}
-            <div className="bg-white p-6 rounded-3xl shadow-xl shadow-blue-200/50">
-              {progress < 30 && (
-                <Scan className="w-10 h-10 text-blue-600 animate-pulse" />
-              )}
-              {progress >= 30 && progress < 60 && (
-                <Search className="w-10 h-10 text-purple-600 animate-bounce" />
-              )}
-              {progress >= 60 && progress < 90 && (
-                <BrainCircuit className="w-10 h-10 text-indigo-600 animate-pulse" />
-              )}
-              {progress >= 90 && (
-                <CheckCircle className="w-10 h-10 text-green-500 scale-110" />
-              )}
+                    {/* Dynamic Icons changing by step */}
+                    {renderStepIcon()}
+                  </motion.div>
+                ) : (
+                  // --- Completed State Icon (Success) ---
+                  <motion.div
+                    key="completed-icon"
+                    initial={{ scale: 0, opacity: 0, rotate: -180 }}
+                    animate={{ scale: 1, opacity: 1, rotate: 0 }}
+                    transition={{ type: "spring", stiffness: 200, damping: 15 }}
+                    className="relative z-30 flex items-center justify-center bg-white p-4 rounded-full shadow-2xl shadow-green-200"
+                  >
+                    <CheckCircle2
+                      className="w-24 h-24 text-green-500 fill-green-50"
+                      strokeWidth={1.5}
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* 2. Main Status Text */}
+            <div className="text-center space-y-2 h-20">
+              <AnimatePresence mode="wait">
+                {analysisStatus === "COMPLETED" ? (
+                  <motion.div
+                    key="completed"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                  >
+                    <h2 className="text-2xl font-bold text-green-600 tracking-tight">
+                      분석이 완료되었습니다!
+                    </h2>
+                    <p className="text-sm text-slate-500 font-medium">
+                      잠시 후 결과 화면으로 이동합니다...
+                    </p>
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key={currentStepIndex}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.3 }}
+                  >
+                    <h2 className="text-2xl font-bold text-slate-800 tracking-tight">
+                      {LOADING_STEPS[currentStepIndex]}
+                    </h2>
+                    <p className="text-sm text-slate-500 font-medium animate-pulse">
+                      AI 변호사가 꼼꼼하게 살펴보고 있어요
+                    </p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           </div>
 
-          {/* Text & Progress Bar */}
-          <div className="w-full space-y-4 text-center">
-            <motion.h2
-              key={statusText}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="text-xl font-bold text-slate-800"
-            >
-              {statusText}
-            </motion.h2>
-
-            <div className="w-full bg-slate-200 rounded-full h-3 overflow-hidden relative">
-              <motion.div
-                className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full"
-                style={{ width: `${progress}%` }}
-              />
+          {/* 3. Rotating Legal Tips (Bottom aligned) */}
+          <div className="w-11/12 pb-8">
+            <div className="flex items-center space-x-2 mb-3 px-1">
+              <Lightbulb className="w-4 h-4 text-amber-500" />
+              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                가맹점주를 위한 한 줄 법률 팁
+              </span>
             </div>
-            <p className="text-sm text-slate-500 font-medium font-mono">
-              {Math.round(progress)}%
-            </p>
-          </div>
 
-          {/* Did You Know? */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 1 }}
-            className="bg-white/80 backdrop-blur border border-slate-100 p-4 rounded-xl text-center shadow-sm max-w-xs"
-          >
-            <p className="text-xs text-slate-400 font-bold mb-1">
-              💡 알고 계셨나요?
-            </p>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              영업지역 보호 조항이 없는 경우, 인근에 동일 브랜드가 입점해도 법적
-              보호를 받기 어려울 수 있습니다.
-            </p>
-          </motion.div>
+            <div className="relative h-28 bg-white/60 backdrop-blur-md border border-slate-200/60 rounded-2xl shadow-sm overflow-hidden p-5">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={currentTipIndex}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.4 }}
+                  className="absolute inset-0 p-5 flex flex-col justify-center"
+                >
+                  <span className="inline-block text-xs font-bold text-blue-600 mb-1">
+                    {TIPS[currentTipIndex].title}
+                  </span>
+                  <p className="text-sm text-slate-700 font-medium leading-relaxed">
+                    {TIPS[currentTipIndex].content}
+                  </p>
+                </motion.div>
+              </AnimatePresence>
+
+              {/* Progress Indicators for Tips */}
+              <div className="absolute bottom-3 right-4 flex space-x-1.5">
+                {TIPS.map((_, idx) => (
+                  <div
+                    key={idx}
+                    className={`h-1 rounded-full transition-all duration-300 ${
+                      idx === currentTipIndex
+                        ? "w-4 bg-blue-500"
+                        : "w-1 bg-slate-300"
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
