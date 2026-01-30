@@ -13,7 +13,7 @@ load_dotenv()
 class ContractRequest(BaseModel):
     input_chunks: List[Dict[str, Any]] 
 
-@app.post("/우리가 정한 endpoint")
+@app.post("/analyze-file)
 def analyze_contract(request: ContractRequest): #이부분에 ContractRequest지우고 민서님이 요청받을 input 클래스로 대체
     try:
         # 1. API 키 가져오기 (환경변수나 .env에서)
