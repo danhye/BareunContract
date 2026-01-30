@@ -1,9 +1,9 @@
 package com.bareun.contract.document.service;
 
-import com.bareun.contract.document.dto.request.AnalysisResultRequestDto;
-import com.bareun.contract.document.dto.request.ContractHighlightPositionRequestDto;
-import com.bareun.contract.document.dto.request.ContractReportRequestDto;
-import com.bareun.contract.document.mock.MockContractStorage;
+import com.bareun.contract.contracts.entity.AnalysisData;
+import com.bareun.contract.contracts.entity.Contract;
+import com.bareun.contract.contracts.repository.AnalysisDataRepository;
+import com.bareun.contract.contracts.repository.ContractRepository;
 import com.bareun.contract.global.exception.GlobalException;
 import com.bareun.contract.global.response.ResultCode;
 import lombok.RequiredArgsConstructor;
@@ -23,15 +23,14 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
 public class PdfHighlightService {
 
-    // Swagger 테스트용 임시 스토리지
-    private final MockContractStorage storage;
+    private final AnalysisDataRepository analysisDataRepository;
+    private final ContractRepository contractRepository;
 
     // 업로드 저장 루트 경로
     @Value("${file.storage.base-path}")
@@ -40,27 +39,39 @@ public class PdfHighlightService {
     // 독소조항 좌표에 하이라이트를 추가한 PDF 생성
     public File generateHighlightedPdf(java.util.UUID contractId) throws IOException {
 
-        ContractReportRequestDto report = storage.getReport(contractId)
+        Contract contract = contractRepository.findById(contractId)
                 .orElseThrow(() -> new GlobalException(ResultCode.DOCUMENT_REPORT_NOT_FOUND));
 
-        List<ContractHighlightPositionRequestDto> positions =
-                storage.getPositions(contractId);
+        List<AnalysisData> analysisData = analysisDataRepository.findByContractOrderByOrderAsc(contract);
+        if (analysisData.isEmpty()) {
+            throw new GlobalException(ResultCode.DOCUMENT_REPORT_NOT_FOUND);
+        }
 
-        // 독소조항 cid 집합
-        Set<java.util.UUID> toxicCids = report.results() == null
-                ? Set.of()
-                : report.results().stream()
-                        .map(AnalysisResultRequestDto::cid)
-                        .collect(Collectors.toSet());
+        return generateHighlightedPdf(contractId, contract, analysisData);
+    }
 
-        // 좌표 중 독소조항만 필터
-        List<ContractHighlightPositionRequestDto> targets = positions.stream()
-                .filter(p -> toxicCids.contains(p.cid()))
-                .toList();
+    // 전달된 cid만 하이라이트 적용
+    public File generateHighlightedPdf(java.util.UUID contractId, List<java.util.UUID> cids) throws IOException {
+        Contract contract = contractRepository.findById(contractId)
+                .orElseThrow(() -> new GlobalException(ResultCode.DOCUMENT_REPORT_NOT_FOUND));
 
+        List<AnalysisData> analysisData = (cids == null || cids.isEmpty())
+                ? List.of()
+                : analysisDataRepository.findByContractAndChunkIdInOrderByOrderAsc(contract, cids);
+
+        return generateHighlightedPdf(contractId, contract, analysisData);
+    }
+
+    private File generateHighlightedPdf(
+            java.util.UUID contractId,
+            Contract contract,
+            List<AnalysisData> analysisData
+    ) throws IOException {
         Path contractDir = Path.of(basePath, contractId.toString());
         Files.createDirectories(contractDir);
-        Path originalPath = contractDir.resolve("original.pdf");
+        Path originalPath = (contract.getOriginPath() != null && !contract.getOriginPath().isBlank())
+                ? Path.of(contract.getOriginPath())
+                : contractDir.resolve("original.pdf");
 
         if (!Files.exists(originalPath)) {
             throw new GlobalException(ResultCode.DOCUMENT_ORIGINAL_NOT_FOUND);
@@ -68,31 +79,60 @@ public class PdfHighlightService {
 
         PDDocument doc = Loader.loadPDF(originalPath.toFile());
 
-        for (ContractHighlightPositionRequestDto pos : targets) {
-            PDPage page = doc.getPage(pos.linebox().pageNo() - 1);
+        for (AnalysisData chunk : analysisData) {
+            List<Map<String, Object>> coords = chunk.getHighlightCoords();
+            if (coords == null || coords.isEmpty()) {
+                continue;
+            }
 
-            PDAnnotationTextMarkup highlight =
-                    new PublicTextMarkup("Highlight");
+            for (Map<String, Object> coord : coords) {
+                int pageNo = toInt(coord.get("p"));
+                float x = toFloat(coord.get("x")); // 좌하단 기준 X 좌표
+                float y = toFloat(coord.get("y")); // 좌하단 기준 Y 좌표
+                float w = toFloat(coord.get("w")); // 박스 너비
+                float h = toFloat(coord.get("h")); // 박스 높이
 
-            float x = pos.linebox().x(); // 좌하단 기준 X 좌표
-            float y = pos.linebox().y(); // 좌하단 기준 Y 좌표
-            float w = pos.linebox().w(); // 박스 너비
-            float h = pos.linebox().h(); // 박스 높이
+                if (pageNo <= 0 || w <= 0 || h <= 0) {
+                    continue;
+                }
+                if (pageNo > doc.getNumberOfPages()) {
+                    continue;
+                }
 
-            PDRectangle rect = new PDRectangle(x, y, w, h);
-            highlight.setQuadPoints(new float[]{
-                    x, y + h,     // 좌상단
-                    x + w, y + h, // 우상단
-                    x, y,         // 좌하단
-                    x + w, y      // 우하단
-            });
+                PDPage page = doc.getPage(pageNo - 1);
 
-            highlight.setRectangle(rect);
-            highlight.setColor(
-                    new PDColor(new float[]{1, 1, 0}, PDDeviceRGB.INSTANCE)
-            );
+                // 좌표계 보정(상단 기준 -> PDF 하단 기준) + 임시 미세 보정
+                float pageHeight = page.getMediaBox().getHeight();
+                float yFixed = pageHeight - y - h;
 
-            page.getAnnotations().add(highlight);
+                // 임시 사각형 테두리 보정값
+                float padX = 0f;
+                float padY = 4.5f; // 위로 올리기
+                float padW = 4.0f; // 가로 확장
+                float padH = 5.0f; // 세로 확장
+
+                PDRectangle rect = new PDRectangle(
+                        x - padX,
+                        yFixed + padY,
+                        w + padW,
+                        h + padH
+                );
+                // 노란색 하이라이트
+                PDAnnotationTextMarkup highlight =
+                        new PublicTextMarkup("Highlight");
+                highlight.setQuadPoints(new float[]{
+                        x - padX, yFixed + padY + h + padH,     // 좌상단
+                        x - padX + w + padW, yFixed + padY + h + padH, // 우상단
+                        x - padX, yFixed + padY,         // 좌하단
+                        x - padX + w + padW, yFixed + padY      // 우하단
+                });
+                highlight.setRectangle(rect);
+                highlight.setColor(
+                        new PDColor(new float[]{1, 1, 0}, PDDeviceRGB.INSTANCE)
+                );
+
+                page.getAnnotations().add(highlight);
+            }
         }
 
         Path outputPath = contractDir.resolve("highlight.pdf");
@@ -107,6 +147,32 @@ public class PdfHighlightService {
         }
 
         return output;
+    }
+
+    private static int toInt(Object value) {
+        if (value == null) {
+            return 0;
+        }
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            return Integer.parseInt(text);
+        }
+        return 0;
+    }
+
+    private static float toFloat(Object value) {
+        if (value == null) {
+            return 0f;
+        }
+        if (value instanceof Number number) {
+            return number.floatValue();
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            return Float.parseFloat(text);
+        }
+        return 0f;
     }
 
     // PDFBox 3.x에서 PDAnnotationTextMarkup 생성자가 protected라서 ㅠ
