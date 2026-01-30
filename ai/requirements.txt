@@ -5,3 +5,4 @@ requests
 qdrant-client==1.9.0
 tqdm
 openai
+python-multipart

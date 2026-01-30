@@ -1,22 +1,26 @@
 # ai/contract_analyzer.py
 import json
-import requests
+import httpx # requests 삭제
 from qdrant_client import models
 from database import client, get_embedding, COLLECTION_NAME
 from toxic import TOXIC_TAGS
 
-def search_with_tag_filter(user_text, tag_key):
+
+# ==========================================
+# 1. RAG 검색 (Async 적용)
+# ==========================================
+async def search_with_tag_filter(user_text, tag_key):
     """
     [RAG 핵심] 
     1. 사용자의 문장을 벡터화
     2. DB의 'category' 필드가 tag_key와 일치하는 데이터 중에서만 유사도 검색
     """
-    query_vector = get_embedding(user_text)
+    # [수정 1] get_embedding은 async 함수이므로 await 필수!
+    query_vector = await get_embedding(user_text)
+    
     if not query_vector:
         return None
 
-    # ★ 필터링 조건 생성
-    # DB의 payload["category"] 리스트 안에 tag_key가 포함되어 있는지 확인
     rag_filter = models.Filter(
         must=[
             models.FieldCondition(
@@ -27,11 +31,12 @@ def search_with_tag_filter(user_text, tag_key):
     )
 
     try:
+        # Qdrant 검색 (동기 클라이언트 사용 중이라 await 없음, 정상)
         search_result = client.search(
             collection_name=COLLECTION_NAME,
             query_vector=query_vector,
-            query_filter=rag_filter, # 필터 적용!
-            limit=1 # 가장 유사한 1건만
+            query_filter=rag_filter,
+            limit=1 
         )
         
         if search_result:
@@ -42,7 +47,10 @@ def search_with_tag_filter(user_text, tag_key):
         print(f"Search Error: {e}")
         return None
 
-def analyze_contract_with_rag(input_chunks, api_key):
+# ==========================================
+# 2. 메인 분석 로직 (Async 적용)
+# ==========================================
+async def analyze_contract_with_rag(input_chunks, api_key):
     """
     메인 분석 로직
     """
@@ -58,8 +66,8 @@ def analyze_contract_with_rag(input_chunks, api_key):
             target_tag = list(valid_intersection)[0] # 첫 번째 태그 기준
             tag_info = TOXIC_TAGS[target_tag]
             
-            # 1. ★ RAG 검색 (태그 필터링 적용)
-            rag_data = search_with_tag_filter(chunk["content"], target_tag)
+            # [수정 2] async 함수 호출 시 await 필수! (아까 에러 원인)
+            rag_data = await search_with_tag_filter(chunk["content"], target_tag)
             
             standard_text = "관련 비교 데이터를 찾지 못했습니다."
             ref_info = ""
@@ -68,13 +76,13 @@ def analyze_contract_with_rag(input_chunks, api_key):
                 standard_text = rag_data.get("text", "")
                 ref_info = f"(출처: {rag_data.get('reference', 'DB')})"
 
-            # 2. 결과 저장
+            # 결과 저장
             analyzed_results.append({
                 "cid": chunk["cid"],
                 "tag": target_tag,
                 "tagName": tag_info["name"],
                 "user_clause": chunk["content"],
-                "standard_clause": f"{standard_text} {ref_info}", # 표준 내용 + 출처
+                "standard_clause": f"{standard_text} {ref_info}", 
                 "legal_basis": tag_info["description"]
             })
 
@@ -111,7 +119,6 @@ def analyze_contract_with_rag(input_chunks, api_key):
     }
     """
 
-    # 분석된 데이터를 JSON 문자열로 변환 (LLM 입력용)
     user_data_str = json.dumps(analyzed_results, ensure_ascii=False, indent=2)
 
     url = "https://gms.ssafy.io/gmsapi/api.openai.com/v1/chat/completions"
@@ -122,10 +129,10 @@ def analyze_contract_with_rag(input_chunks, api_key):
     }
     
     payload = {
-        "model": "gpt-5-mini",  # ★ 사용자 확인: 정확한 모델명
+        "model": "gpt-5-mini", 
         "messages": [
             {
-                "role": "developer", # ★ 사용자 확인: system 대신 developer 사용
+                "role": "developer", 
                 "content": system_prompt
             },
             {
@@ -133,28 +140,26 @@ def analyze_contract_with_rag(input_chunks, api_key):
                 "content": f"다음 계약 조항들을 분석해줘:\n{user_data_str}"
             }
         ]
-        # 주의: Curl 예시에 없던 temperature 같은 설정은 제거했습니다. (400 에러 원인 가능성 차단)
     }
 
     try:
-        response = requests.post(url, headers=headers, json=payload)
-        response.raise_for_status() # 400 에러가 나면 여기서 걸림
-        
-        response_json = response.json()
-        ai_content = response_json['choices'][0]['message']['content']
-        
-        # 마크다운 제거
-        if ai_content.strip().startswith("```json"):
-            ai_content = ai_content.strip().replace("```json", "").replace("```", "")
-        
-        return json.loads(ai_content)
+        async with httpx.AsyncClient() as client:
+            response = await client.post(url, headers=headers, json=payload, timeout=1200.0)
+            response.raise_for_status() 
+            
+            response_json = response.json()
+            ai_content = response_json['choices'][0]['message']['content']
+            
+            if ai_content.strip().startswith("```json"):
+                ai_content = ai_content.strip().replace("```json", "").replace("```", "")
+            
+            return json.loads(ai_content)
 
-    except requests.exceptions.HTTPError as err:
-        # 에러가 발생하면 서버가 보낸 구체적인 메시지를 출력해서 원인을 찾기 쉽게 함
+    # [수정 3] requests 에러가 아니라 httpx 에러를 잡아야 함
+    except httpx.HTTPStatusError as err:
         print(f" HTTP 에러 발생: {err}")
-        if response.content:
-            print(f"📩 서버 응답 내용: {response.content.decode('utf-8')}")
-        return {"error": f"API 호출 실패 ({response.status_code})", "details": response.text}
+        # err.response.text 로 에러 내용 확인 가능
+        return {"error": f"API 호출 실패 ({err.response.status_code})", "details": err.response.text}
         
     except Exception as e:
         print(f"API 호출 중 에러 발생: {e}")
