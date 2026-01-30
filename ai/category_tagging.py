@@ -132,12 +132,16 @@ def get_categories_from_gpt(contents_list):
 # ==========================================
 # 5. API 엔드포인트 (백엔드 연결용)
 # ==========================================
-@app.post("/analyze")
-async def analyze_contract(request: ContractRequest):
+@app.post("/analyze-file")
+async def analyze_contract(background_tasks: BackgroundTasks,
+                               file: UploadFile = File(...),
+                               contractId: str = Form(...)):
     print("📥 [API 요청] 분석 요청이 들어왔습니다!")
+    content = await file.read()
+    raw_text = content.decode("utf-8")
     
     # 1. 파싱 (메모리 상에서 처리)
-    full_data = parse_contract_text(request.text)
+    full_data = parse_contract_text(raw_text)
     total_count = len(full_data)
     print(f"   - 파싱 완료: 총 {total_count}개 조항")
 

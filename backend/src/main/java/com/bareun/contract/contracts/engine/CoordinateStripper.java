@@ -22,6 +22,7 @@ public class CoordinateStripper extends PDFTextStripper {
 
     public List<LineBox> extractLines(int pageNo) {
         if (characters.isEmpty()) return Collections.emptyList();
+        outLines.clear(); // reset per page to avoid duplicates across pages
 
         characters.sort(Comparator.comparingDouble(TextPosition::getYDirAdj));
 
@@ -51,7 +52,18 @@ public class CoordinateStripper extends PDFTextStripper {
         float maxY = line.get(0).getYDirAdj() + line.get(0).getHeightDir();
 
         StringBuilder sb = new StringBuilder();
-        line.forEach(tp -> sb.append(tp.getUnicode()));
+        TextPosition prev = null;
+        for (TextPosition tp : line) {
+            if (prev != null) {
+                float gap = tp.getXDirAdj() - (prev.getXDirAdj() + prev.getWidthDirAdj());
+                float threshold = Math.max(1.0f, prev.getWidthDirAdj() * 0.5f);
+                if (gap > threshold) {
+                    sb.append(' ');
+                }
+            }
+            sb.append(tp.getUnicode());
+            prev = tp;
+        }
 
         outLines.add(new LineBox(pageNo, minX, minY, maxX - minX, maxY - minY, sb.toString()));
     }

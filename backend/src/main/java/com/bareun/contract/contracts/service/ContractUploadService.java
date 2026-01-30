@@ -29,6 +29,7 @@ public class ContractUploadService {
 
     private final ContractRepository contractRepository;
     private final FileStorageService fileStorageService;
+    private final AiClientService aiClientService;
 
     private final ContractAccessTokenGenerator tokenGenerator;
     private final ContractTokenRepository tokenRepository;
@@ -67,6 +68,7 @@ public class ContractUploadService {
             List<AnalysisData> extractedChunks = pdfExtractor.process(savedFile, contract);
 
             analysisDataRepository.saveAll(extractedChunks);
+            aiClientService.sendToAiServer(contract, extractedChunks);
 
             contract.setStatus("COMPLETED");
         } catch (Exception e) {
