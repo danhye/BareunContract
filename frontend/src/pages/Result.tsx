@@ -13,6 +13,7 @@ import { cn } from "../lib/utils";
 import { useStore } from "../store/useStore";
 import { downloadHighlightedReport, downloadReport } from "../api/contracts";
 import { useContractQueries } from "../hooks/useContractQueries";
+import { useApiError } from "../hooks/useApiError";
 import type { AnalysisResultItem } from "../types/api";
 import { Document, Page, pdfjs } from "react-pdf";
 import { motion, AnimatePresence } from "framer-motion";
@@ -76,6 +77,7 @@ const Result = () => {
     contractId,
     accessToken,
   );
+  const { handleError } = useApiError();
   const analysisResult = analysisQuery.data;
   const highlightedFile = highlightQuery.data;
   const isFetchingHighlight = highlightQuery.isLoading;
@@ -169,6 +171,7 @@ const Result = () => {
       document.body.removeChild(a);
     } catch (error) {
       console.error("PDF download failed:", error);
+      handleError(error);
     } finally {
       setIsDownloading(false);
     }
@@ -190,6 +193,7 @@ const Result = () => {
       document.body.removeChild(a);
     } catch (error) {
       console.error("Highlighted PDF download failed:", error);
+      handleError(error);
     } finally {
       setIsDownloadingHighlight(false);
     }
