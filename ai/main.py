@@ -30,7 +30,19 @@ def analyze_contract(request: ContractRequest): #이부분에 ContractRequest지
         # 3. RAG 함수 실행
         result = analyze_contract_with_rag(clean_data_list, api_key)
         
-        return result
+        payload = {
+            "contractId": contractId,
+            "results": result
+        }
+
+        async with httpx.AsyncClient() as client:
+             await client.post(
+                "http://localhost:8080/api/contracts/callback",
+                json=payload,
+                timeout=60.0
+             )
+
+        return {"status": "success"}
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
