@@ -5,6 +5,7 @@ import Home from "./pages/Home";
 import Result from "./pages/Result";
 import Preview from "./pages/Preview";
 import AnalysisLoading from "./pages/AnalysisLoading";
+import NotFound from "./pages/NotFound";
 
 import GlobalModal from "./components/common/GlobalModal";
 
@@ -31,6 +32,7 @@ function App() {
           </Route>
           <Route path="/preview" element={<Preview />} />
           <Route path="/analysis-loading" element={<AnalysisLoading />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
     </QueryClientProvider>
