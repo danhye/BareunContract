@@ -2,11 +2,13 @@ import { useNavigate } from "react-router-dom";
 import { useStore } from "../store/useStore";
 import { useModalStore } from "../store/useModalStore";
 import { uploadContract } from "../api/contracts";
+import { useApiError } from "./useApiError";
 
 export const useContract = () => {
   const navigate = useNavigate();
   const { file, setFile, setContractId, setAccessToken } = useStore();
   const { showAlert } = useModalStore();
+  const { handleError } = useApiError();
 
   const validateFile = (file: File) => {
     const fileName = file.name.toLowerCase();
@@ -63,10 +65,7 @@ export const useContract = () => {
       console.log("Upload Success:", response);
     } catch (error) {
       console.error("Upload Failed:", error);
-      showAlert({
-        title: "업로드 실패",
-        message: "서버 오류로 인해 업로드에 실패했습니다.\n다시 시도해주세요.",
-      });
+      handleError(error);
       navigate("/"); // 실패 시 홈으로 복귀
     }
   };

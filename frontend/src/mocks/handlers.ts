@@ -32,6 +32,47 @@ export const handlers = [
     }
 
     // 업로드 성공 시뮬레이션
+    const checkName = filename || file.name;
+
+    // 400 Bad Request 시뮬레이션
+    if (checkName.includes("400")) {
+      return HttpResponse.json(
+        {
+          errorCode: "INVALID_FILE",
+          message: "파일 형식이 올바르지 않거나 손상되었습니다.",
+          path: "/api/contracts/upload",
+          timestamp: new Date().toISOString(),
+        },
+        { status: 400 },
+      );
+    }
+
+    // 413 Payload Too Large 시뮬레이션
+    if (checkName.includes("413")) {
+      return HttpResponse.json(
+        {
+          errorCode: "FILE_TOO_LARGE",
+          message: "파일 크기가 제한을 초과했습니다.",
+          path: "/api/contracts/upload",
+          timestamp: new Date().toISOString(),
+        },
+        { status: 413 },
+      );
+    }
+
+    // 500 Internal Server Error 시뮬레이션
+    if (checkName.includes("500")) {
+      return HttpResponse.json(
+        {
+          errorCode: "SERVER_ERROR",
+          message: "서버 내부 오류가 발생했습니다.",
+          path: "/api/contracts/upload",
+          timestamp: new Date().toISOString(),
+        },
+        { status: 500 },
+      );
+    }
+
     return HttpResponse.json(
       {
         contractId: "c_mock_12345",
@@ -39,7 +80,7 @@ export const handlers = [
         originalFileName: filename || file.name,
         uploadedAt: new Date().toISOString(),
       },
-      { status: 200 },
+      { status: 201 },
     );
   }),
 
@@ -49,8 +90,56 @@ export const handlers = [
       const { contractId } = params;
       const accessToken = request.headers.get("X-ACCESS-TOKEN");
 
-      if (!accessToken) {
-        return new HttpResponse(null, { status: 401 });
+      if (!accessToken || contractId === "c_error_401") {
+        return HttpResponse.json(
+          {
+            errorCode: "UNAUTHORIZED",
+            message: "인증 토큰이 누락되었습니다.",
+            path: `/api/contracts/${contractId}/download/report`,
+            timestamp: new Date().toISOString(),
+          },
+          { status: 401 },
+        );
+      }
+
+      // 404 Not Found 시뮬레이션
+      if (contractId === "c_error_404") {
+        return HttpResponse.json(
+          {
+            errorCode: "CONTRACT_NOT_FOUND",
+            message: "계약서가 없거나 만료되었습니다.",
+            path: `/api/contracts/${contractId}/download/report`,
+            timestamp: new Date().toISOString(),
+          },
+          { status: 404 },
+        );
+      }
+
+      // 409 Conflict 시뮬레이션
+      if (contractId === "c_error_409") {
+        return HttpResponse.json(
+          {
+            errorCode: "ANALYSIS_NOT_COMPLETED",
+            message: "분석이 완료되지 않았습니다.",
+            path: `/api/contracts/${contractId}/download/report`,
+            timestamp: new Date().toISOString(),
+          },
+          { status: 409 },
+        );
+      }
+
+      // 500 Internal Server Error 시뮬레이션
+      if (contractId === "c_error_500") {
+        return HttpResponse.json(
+          {
+            errorCode: "INTERNAL_SERVER_ERROR",
+            message:
+              "서버 내부 오류가 발생했습니다.\n잠시 후 다시 시도해주세요.",
+            path: `/api/contracts/${contractId}/download/report`,
+            timestamp: new Date().toISOString(),
+          },
+          { status: 500 },
+        );
       }
 
       const minimalPdf = base64ToUint8Array(DUMMY_PDF_BASE64);
@@ -71,7 +160,7 @@ export const handlers = [
       const { contractId } = params;
       const accessToken = request.headers.get("X-ACCESS-TOKEN");
 
-      if (!accessToken) {
+      if (!accessToken || contractId === "c_error_401") {
         return HttpResponse.json(
           {
             errorCode: "UNAUTHORIZED",
@@ -114,7 +203,8 @@ export const handlers = [
         return HttpResponse.json(
           {
             errorCode: "INTERNAL_SERVER_ERROR",
-            message: "서버 내부 오류가 발생했습니다.",
+            message:
+              "서버 내부 오류가 발생했습니다.\n잠시 후 다시 시도해주세요.",
             path: `/api/contracts/${contractId}/download/highlight`,
             timestamp: new Date().toISOString(),
           },
@@ -142,11 +232,11 @@ export const handlers = [
     await delay(1000);
 
     // 401 Unauthorized: 접근 토큰 오류
-    if (!accessToken) {
+    if (contractId === "c_error_401" || !accessToken) {
       return HttpResponse.json(
         {
           errorCode: "UNAUTHORIZED",
-          message: "접근 토큰 오류",
+          message: "인증 토큰이 누락되었습니다.",
           path: `/api/contracts/${contractId}/report`,
           timestamp: new Date().toISOString(),
         },
@@ -158,8 +248,8 @@ export const handlers = [
     if (contractId === "c_error_404") {
       return HttpResponse.json(
         {
-          errorCode: "NOT_FOUND",
-          message: "계약서 없음 / 만료",
+          errorCode: "CONTRACT_NOT_FOUND",
+          message: "계약서가 없거나 만료되었습니다.",
           path: `/api/contracts/${contractId}/report`,
           timestamp: new Date().toISOString(),
         },
@@ -171,8 +261,8 @@ export const handlers = [
     if (contractId === "c_error_409") {
       return HttpResponse.json(
         {
-          errorCode: "CONFLICT",
-          message: "분석 미완료",
+          errorCode: "ANALYSIS_NOT_COMPLETED",
+          message: "분석이 완료되지 않았습니다.",
           path: `/api/contracts/${contractId}/report`,
           timestamp: new Date().toISOString(),
         },
@@ -185,7 +275,7 @@ export const handlers = [
       return HttpResponse.json(
         {
           errorCode: "INTERNAL_SERVER_ERROR",
-          message: "서버 내부 오류 발생",
+          message: "서버 내부 오류가 발생했습니다.\n잠시 후 다시 시도해주세요.",
           path: `/api/contracts/${contractId}/report`,
           timestamp: new Date().toISOString(),
         },
