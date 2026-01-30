@@ -41,11 +41,8 @@ public class AiClientService {
 //            File debugDir = new File("debug_payloads");
 //            if (!debugDir.exists()) debugDir.mkdir();
 //
-//            // 파일명: {ID}_{파일명}.txt
 //            debugFile = new File(debugDir, payload.contractId() + "_" + payload.filename() + ".txt");
 //            Files.writeString(debugFile.toPath(), content, StandardCharsets.UTF_8);
-
-//            log.info("[Debug] AI 전송용 페이로드가 파일로 저장되었습니다: {}", debugFile.getAbsolutePath());
 
             File tempFile = File.createTempFile("llm_payload", ".txt");
             try {
@@ -77,7 +74,7 @@ public class AiClientService {
     private String generateTextContent(List<AnalysisData> chunks) {
         StringBuilder sb = new StringBuilder();
         for (AnalysisData chunk : chunks) {
-            sb.append("<<<CID:").append(chunk.getId()).append(" | ").append(chunk.getLabel()).append(">>>\n")
+            sb.append("<<<CID:").append(chunk.getChunkId()).append(" | ").append(chunk.getLabel()).append(">>>\n")
                     .append(chunk.getContent()).append("\n")
                     .append("<<<END-CID>>>\n\n");
         }

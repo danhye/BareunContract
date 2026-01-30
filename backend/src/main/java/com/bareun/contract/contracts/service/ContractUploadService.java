@@ -40,13 +40,11 @@ public class ContractUploadService {
     public ContractUploadResponse upload(MultipartFile file, String filename) {
         validatePdf(file);
 
-        // Contract 엔티티를 먼저 저장해 ID 확보
         Contract contract = Contract.create(filename, "");
         contractRepository.save(contract);
         UUID contractId = contract.getId();
         System.out.println("[upload] contractId=" + contractId + ", filename=" + filename);
 
-        // 파일 저장
         String path;
         File savedFile;
        try {
@@ -56,13 +54,12 @@ public class ContractUploadService {
             throw new GlobalException(ResultCode.FILE_SAVE_FAILED);
         }
 
-        // AccessToken 생성
         String accessToken = tokenGenerator.generate();
 
-        // AccessToken Redis 저장
         tokenRepository.save(accessToken, contractId);
 
         contract.setOriginPath(path);
+        contract.setStatus("ANALYZING");
 
         try {
             List<AnalysisData> extractedChunks = pdfExtractor.process(savedFile, contract);
@@ -70,7 +67,6 @@ public class ContractUploadService {
             analysisDataRepository.saveAll(extractedChunks);
             aiClientService.sendToAiServer(contract, extractedChunks);
 
-            contract.setStatus("COMPLETED");
         } catch (Exception e) {
             contract.setStatus("FAILED");
             throw new GlobalException(ResultCode.PDF_ANALYSIS_FAILED);
