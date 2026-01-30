@@ -63,6 +63,7 @@ public class ContractUploadService {
         tokenRepository.save(accessToken, contractId);
 
         contract.setOriginPath(path);
+        contract.setStatus("ANALYZING");
 
         try {
             List<AnalysisData> extractedChunks = pdfExtractor.process(savedFile, contract);
@@ -70,7 +71,6 @@ public class ContractUploadService {
             analysisDataRepository.saveAll(extractedChunks);
             aiClientService.sendToAiServer(contract, extractedChunks);
 
-            contract.setStatus("COMPLETED");
         } catch (Exception e) {
             contract.setStatus("FAILED");
             throw new GlobalException(ResultCode.PDF_ANALYSIS_FAILED);

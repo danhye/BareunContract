@@ -77,7 +77,7 @@ public class AiClientService {
     private String generateTextContent(List<AnalysisData> chunks) {
         StringBuilder sb = new StringBuilder();
         for (AnalysisData chunk : chunks) {
-            sb.append("<<<CID:").append(chunk.getId()).append(" | ").append(chunk.getLabel()).append(">>>\n")
+            sb.append("<<<CID:").append(chunk.getChunkId()).append(" | ").append(chunk.getLabel()).append(">>>\n")
                     .append(chunk.getContent()).append("\n")
                     .append("<<<END-CID>>>\n\n");
         }
