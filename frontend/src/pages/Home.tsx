@@ -1,14 +1,21 @@
-import React, { useRef, useState } from "react";
+import React, { useRef, useState, useEffect } from "react";
 import { Upload, ShieldCheck } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useContract } from "../hooks/useContract";
+import { useStore } from "../store/useStore";
 import { cn } from "../lib/utils";
 
 const Home = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const { file, handleFileSelect } = useContract();
+  const { resetAnalysisData } = useStore();
   const [isDragging, setIsDragging] = useState(false);
+
+  // 컴포넌트 마운트 시 이전 분석 데이터 초기화
+  useEffect(() => {
+    resetAnalysisData();
+  }, [resetAnalysisData]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {

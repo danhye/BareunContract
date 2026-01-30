@@ -16,7 +16,11 @@ public enum ResultCode {
 
     PDF_ANALYSIS_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 3000, "PDF 분석 중 오류가 발생했습니다."),
     PDF_EMPTY_CONTENT(HttpStatus.BAD_REQUEST, 3001, "PDF에서 추출된 텍스트가 없습니다."),
-    PDF_PASSWORD_PROTECTED(HttpStatus.BAD_REQUEST, 3002, "비밀번호가 걸린 PDF는 분석할 수 없습니다.");;
+    PDF_PASSWORD_PROTECTED(HttpStatus.BAD_REQUEST, 3002, "비밀번호가 걸린 PDF는 분석할 수 없습니다."),
+
+    DOCUMENT_REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, 4000, "AI 분석 결과가 없습니다."),
+    DOCUMENT_ORIGINAL_NOT_FOUND(HttpStatus.NOT_FOUND, 4001, "원본 PDF 파일을 찾을 수 없습니다."),
+    DOCUMENT_HIGHLIGHT_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 4002, "하이라이트 PDF 생성에 실패했습니다.");;
 
     private final HttpStatus status;
     private final int code;

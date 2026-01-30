@@ -1,12 +1,5 @@
 import { create } from "zustand";
 
-interface AnalysisResult {
-  riskScore: number;
-  criticalIssues: string[];
-  safeClauses: string[];
-  summary: string;
-}
-
 interface ChatMessage {
   id: string;
   role: "user" | "assistant";
@@ -23,9 +16,6 @@ interface AppState {
   isAnalyzing: boolean;
   setIsAnalyzing: (isAnalyzing: boolean) => void;
 
-  analysisResult: AnalysisResult | null;
-  setAnalysisResult: (result: AnalysisResult | null) => void;
-
   chatMessages: ChatMessage[];
   addChatMessage: (message: ChatMessage) => void;
 
@@ -40,17 +30,17 @@ interface AppState {
 
   hasTypedSummary: boolean;
   setHasTypedSummary: (typed: boolean) => void;
+
+  resetAnalysisData: () => void;
 }
 
 export const useStore = create<AppState>((set) => ({
   file: null,
-  setFile: (file) => set({ file, hasTypedSummary: false }),
+  setFile: (file) =>
+    set({ file, hasTypedSummary: false, contractId: null, accessToken: null }),
 
   isAnalyzing: false,
   setIsAnalyzing: (isAnalyzing) => set({ isAnalyzing }),
-
-  analysisResult: null,
-  setAnalysisResult: (result) => set({ analysisResult: result }),
 
   chatMessages: [],
   addChatMessage: (message) =>
@@ -67,4 +57,14 @@ export const useStore = create<AppState>((set) => ({
 
   hasTypedSummary: false,
   setHasTypedSummary: (hasTypedSummary) => set({ hasTypedSummary }),
+
+  resetAnalysisData: () =>
+    set({
+      file: null,
+      contractId: null,
+      accessToken: null,
+      isAnalyzing: false,
+      hasTypedSummary: false,
+      chatMessages: [],
+    }),
 }));

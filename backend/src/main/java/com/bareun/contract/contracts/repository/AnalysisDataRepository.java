@@ -8,4 +8,5 @@ import java.util.UUID;
 
 public interface AnalysisDataRepository extends JpaRepository<AnalysisData, UUID> {
     List<AnalysisData> findByContractOrderByOrderAsc(Contract contract);
+    List<AnalysisData> findByContractAndChunkIdInOrderByOrderAsc(Contract contract, List<UUID> chunkIds);
 }

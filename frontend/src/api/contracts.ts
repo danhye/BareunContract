@@ -1,5 +1,8 @@
 import axios from "axios";
-import type { ContractUploadResponse } from "../types/api";
+import type {
+  ContractReportResponse,
+  ContractUploadResponse,
+} from "../types/api";
 
 const API_BASE_URL = "/api";
 
@@ -34,6 +37,39 @@ export const downloadReport = async (
         "X-ACCESS-TOKEN": accessToken,
       },
       responseType: "blob",
+    },
+  );
+
+  return response.data;
+};
+
+export const downloadHighlightedReport = async (
+  contractId: string,
+  accessToken: string,
+): Promise<Blob> => {
+  const response = await axios.get(
+    `${API_BASE_URL}/contracts/${contractId}/download/highlight`,
+    {
+      headers: {
+        "X-ACCESS-TOKEN": accessToken,
+      },
+      responseType: "blob",
+    },
+  );
+
+  return response.data;
+};
+
+export const getContractReport = async (
+  contractId: string,
+  accessToken: string,
+): Promise<ContractReportResponse> => {
+  const response = await axios.get<ContractReportResponse>(
+    `${API_BASE_URL}/contracts/${contractId}/report`,
+    {
+      headers: {
+        "X-ACCESS-TOKEN": accessToken,
+      },
     },
   );
 
