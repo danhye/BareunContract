@@ -21,8 +21,10 @@ export const MOCK_ANALYSIS_REPORT = {
       checkItem: "인테리어: 특정 업체 강요 여부 확인 및 점주 시공권 보장",
     },
   ],
-  finalChecklist: {
-    title: "인테리어 시공권 확보",
-    content: "본사 지정 업체 강요 여부 확인 및 점주 시공권 보장 요청",
-  },
+  finalChecklist: [
+    {
+      title: "인테리어 시공권 확보",
+      content: "본사 지정 업체 강요 여부 확인 및 점주 시공권 보장 요청",
+    },
+  ],
 };

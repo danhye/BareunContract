@@ -1,5 +1,6 @@
 import axios from "axios";
 import type {
+  ApiResponse,
   ContractReportResponse,
   ContractUploadResponse,
 } from "../types/api";
@@ -64,7 +65,7 @@ export const getContractReport = async (
   contractId: string,
   accessToken: string,
 ): Promise<ContractReportResponse> => {
-  const response = await axios.get<ContractReportResponse>(
+  const response = await axios.get<ApiResponse<ContractReportResponse>>(
     `${API_BASE_URL}/contracts/${contractId}/report`,
     {
       headers: {
@@ -73,5 +74,5 @@ export const getContractReport = async (
     },
   );
 
-  return response.data;
+  return response.data.data;
 };
