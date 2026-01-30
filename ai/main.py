@@ -1,6 +1,4 @@
-# ai/main.py
-
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, UploadFile, Form, BackgroundTasks,HTTPException
 from pydantic import BaseModel
 from typing import List, Dict, Any
 import os
@@ -14,8 +12,10 @@ load_dotenv()
 class ContractRequest(BaseModel):
     input_chunks: List[Dict[str, Any]] 
 
-@app.post("/analyze-file)
-def analyze_contract(request: ContractRequest): #이부분에 ContractRequest지우고 민서님이 요청받을 input 클래스로 대체
+@app.post("/analyze-file")
+async def analyze_contract(background_tasks: BackgroundTasks,
+                               file: UploadFile = File(...),
+                                contractId: str = Form(...)): #이부분에 ContractRequest지우고 민서님이 요청받을 input 클래스로 대체
     try:
         # 1. API 키 가져오기 (환경변수나 .env에서)
         api_key = os.getenv("GMS_KEY")
@@ -26,23 +26,15 @@ def analyze_contract(request: ContractRequest): #이부분에 ContractRequest지
         request = content.decode("utf-8")
         
         # 2. 민서님 함수
-        minseo=minseo(request.input_chunks)
-        # 3. RAG 함수 실행
-        result = analyze_contract_with_rag(clean_data_list, api_key)
+
+        clean_data_list = await process_contract_and_tag(request, api_key)
         
-        payload = {
-            "contractId": contractId,
-            "results": result
-        }
-
-        async with httpx.AsyncClient() as client:
-             await client.post(
-                "http://localhost:8080/api/contracts/callback",
-                json=payload,
-                timeout=60.0
-             )
-
-        return {"status": "success"}
+        print("✅ [Step 1 완료] 깔끔한 데이터 리스트 생성됨. RAG로 넘깁니다.")
+        print([clean_data_list[:20]])
+        # 3. RAG 함수 실행
+        result = await analyze_contract_with_rag(clean_data_list[:10], api_key)
+        print(result)
+        return result
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
