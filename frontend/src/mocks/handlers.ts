@@ -289,18 +289,26 @@ export const handlers = [
 
     if (count < 3) {
       return HttpResponse.json({
-        contractId,
-        status: "ANALYZING",
-        fileName: "2026_가맹계약서_원본.pdf",
-        reportInfo: null,
-        results: [],
-        finalChecklist: null, // 초기값 null
+        statusCode: 200,
+        message: "분석 중",
+        data: {
+          contractId,
+          status: "ANALYZING",
+          fileName: "2026_가맹계약서_원본.pdf",
+          reportInfo: null,
+          results: [],
+          finalChecklist: [], // 초기값 빈 배열
+        },
       });
     }
 
     return HttpResponse.json({
-      contractId,
-      ...MOCK_ANALYSIS_REPORT,
+      statusCode: 200,
+      message: "분석 완료",
+      data: {
+        contractId,
+        ...MOCK_ANALYSIS_REPORT,
+      },
     });
   }),
 ];

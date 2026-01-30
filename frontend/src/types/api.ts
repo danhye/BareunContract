@@ -1,3 +1,9 @@
+export interface ApiResponse<T> {
+  statusCode: number;
+  message: string;
+  data: T;
+}
+
 export interface ContractUploadResponse {
   contractId: string;
   accessToken: string;
@@ -38,5 +44,5 @@ export interface ContractReportResponse {
   fileName: string;
   reportInfo: ReportInfo | null;
   results: AnalysisResultItem[];
-  finalChecklist: ChecklistItem;
+  finalChecklist: ChecklistItem[];
 }
