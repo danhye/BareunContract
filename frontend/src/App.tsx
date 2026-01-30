@@ -29,10 +29,10 @@ function App() {
           <Route path="/" element={<MobileLayout />}>
             <Route index element={<Home />} />
             <Route path="result" element={<Result />} />
+            <Route path="preview" element={<Preview />} />
+            <Route path="analysis-loading" element={<AnalysisLoading />} />
+            <Route path="*" element={<NotFound />} />
           </Route>
-          <Route path="/preview" element={<Preview />} />
-          <Route path="/analysis-loading" element={<AnalysisLoading />} />
-          <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
     </QueryClientProvider>

@@ -51,6 +51,7 @@ const containerVariants = {
   visible: {
     opacity: 1,
     transition: {
+      delayChildren: 1.2,
       staggerChildren: 0.3,
     },
   },
@@ -87,23 +88,18 @@ const Result = () => {
   const [activeTab, setActiveTab] = useState<"report" | "pdf">("report");
   const [isDownloading, setIsDownloading] = useState(false);
   const [isDownloadingHighlight, setIsDownloadingHighlight] = useState(false);
-  const [displayedSummary, setDisplayedSummary] = useState("");
   const [isTypingComplete, setIsTypingComplete] = useState(hasTypedSummary);
 
-  // 이미 타이핑이 완료된 상태로 진입한 경우, 데이터가 오면 바로 표시
+  // No typing animation - just show bubbles when data is ready
   useEffect(() => {
-    if (
-      hasTypedSummary &&
-      analysisResult?.status === "COMPLETED" &&
-      !displayedSummary
-    ) {
-      const fullText = analysisResult.reportInfo
-        ? `안녕하세요! ${analysisResult.reportInfo.brandName} 계약서 분석을 완료했습니다.\n\n중요한 위험 조항 ${analysisResult.results.length}건이 발견되었습니다. 아래 내용을 확인해 보세요.`
-        : "계약서 분석이 완료되었습니다. 아래 조항들을 확인해 보세요.";
-      setDisplayedSummary(fullText);
-      setIsTypingComplete(true);
+    if (analysisResult?.status === "COMPLETED" && !hasTypedSummary) {
+      const timer = setTimeout(() => {
+        setIsTypingComplete(true);
+        setHasTypedSummary(true);
+      }, 600); // Longer delay for page transition to complete
+      return () => clearTimeout(timer);
     }
-  }, [hasTypedSummary, analysisResult, displayedSummary]);
+  }, [analysisResult, hasTypedSummary, setHasTypedSummary]);
 
   // PDF State
   const [pdfNumPages, setPdfNumPages] = useState<number>(0);
@@ -127,33 +123,11 @@ const Result = () => {
   }, [activeTab]);
 
   useEffect(() => {
-    if (
-      activeTab === "report" &&
-      !hasTypedSummary &&
-      analysisResult?.status === "COMPLETED"
-    ) {
-      setDisplayedSummary("");
-      setIsTypingComplete(false);
-      const fullText = analysisResult.reportInfo
-        ? `안녕하세요! ${analysisResult.reportInfo.brandName} 계약서 분석을 완료했습니다.\n\n중요한 위험 조항 ${analysisResult.results.length}건이 발견되었습니다. 아래 내용을 확인해 보세요.`
-        : "계약서 분석이 완료되었습니다. 아래 조항들을 확인해 보세요.";
-
-      let currentIndex = 0;
-
-      const timer = setInterval(() => {
-        if (currentIndex < fullText.length) {
-          setDisplayedSummary(fullText.slice(0, currentIndex + 1));
-          currentIndex++;
-        } else {
-          clearInterval(timer);
-          setIsTypingComplete(true);
-          setHasTypedSummary(true);
-        }
-      }, 30);
-
-      return () => clearInterval(timer);
+    if (activeTab === "report" && analysisResult?.status === "COMPLETED") {
+      setIsTypingComplete(true);
+      setHasTypedSummary(true);
     }
-  }, [activeTab, hasTypedSummary, setHasTypedSummary, analysisResult]);
+  }, [activeTab, analysisResult, setHasTypedSummary]);
 
   const downloadPDF = async () => {
     if (!contractId || !accessToken || isDownloading) return;
@@ -257,9 +231,10 @@ const Result = () => {
           {activeTab === "report" ? (
             <motion.div
               key="report"
-              initial={{ opacity: 0, x: -10 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -10 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
               className="flex flex-col h-full overflow-hidden"
               ref={resultRef}
             >
@@ -267,8 +242,23 @@ const Result = () => {
               <div className="bg-white border-b border-slate-200 flex-none z-30 shadow-sm shadow-slate-100/50">
                 <div className="px-5 py-3.5 flex items-center justify-between relative bg-white">
                   <div className="flex items-center space-x-3">
-                    <div className="bg-red-50 p-2 rounded-full border border-red-100">
-                      <AlertTriangle className="w-5 h-5 text-red-500" />
+                    <div className="relative">
+                      <div className="relative bg-red-50 p-2 rounded-full border border-red-100 z-10">
+                        <AlertTriangle className="w-5 h-5 text-red-500" />
+                      </div>
+                      {/* Seamless Soft Pulse Echo - Limited to 6 cycles */}
+                      <motion.div
+                        animate={{
+                          scale: [1, 2],
+                          opacity: [0, 0.2, 0],
+                        }}
+                        transition={{
+                          duration: 4,
+                          repeat: 5, // Total 6 times then stops
+                          ease: "easeInOut",
+                        }}
+                        className="absolute inset-0 bg-red-400 rounded-full z-0"
+                      />
                     </div>
                     <div>
                       <h3 className="text-[15px] font-bold text-slate-800">
@@ -296,42 +286,128 @@ const Result = () => {
               {/* Scrollable Content Area */}
               <div className="flex-1 overflow-y-auto pb-32">
                 <div className="px-5 pt-6 space-y-6">
-                  {/* Summary Bubble (Standard Chat Bubble look) */}
-                  <div className="bg-white p-5 rounded-[24px] rounded-tl-none border border-slate-200/60 shadow-sm relative transition-all duration-300">
-                    <p className="text-[15px] text-slate-700 leading-relaxed font-medium whitespace-pre-wrap min-h-[3em]">
-                      {analysisQuery.isLoading ||
-                      analysisResult?.status === "ANALYZING" ? (
-                        <span className="flex items-center space-x-2 text-slate-400">
-                          <RefreshCw className="w-4 h-4 animate-spin" />
-                          <span>분석 결과를 생성하고 있습니다...</span>
-                        </span>
-                      ) : (
-                        displayedSummary || "요약 내용을 불러올 수 없습니다."
-                      )}
-                    </p>
-                    {/* SVG Tail for Pixel Perfection */}
-                    <div className="absolute top-[-1px] left-[-11px] w-[12px] h-[12px] pointer-events-none">
-                      <svg
-                        width="12"
-                        height="12"
-                        viewBox="0 0 12 12"
-                        fill="none"
-                        xmlns="http://www.w3.org/2000/svg"
-                      >
-                        <path d="M12 0H0C5 0 12 12 12 12V0Z" fill="white" />
-                        <path
-                          d="M12 0H0C5 0 12 12 12 12"
-                          stroke="rgba(226, 232, 240, 0.6)"
-                          strokeWidth="1.2"
-                        />
-                      </svg>
+                  {/* Summary Bubbles - Staggered appearance */}
+                  {analysisQuery.isLoading ||
+                  analysisResult?.status === "ANALYZING" ? (
+                    <div className="bg-white p-5 rounded-[24px] rounded-tl-none border border-slate-200/60 shadow-sm relative">
+                      <span className="flex items-center space-x-2 text-slate-400">
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                        <span>분석 결과를 생성하고 있습니다...</span>
+                      </span>
+                      {/* SVG Tail */}
+                      <div className="absolute top-[-1px] left-[-11px] w-[12px] h-[12px] pointer-events-none">
+                        <svg
+                          width="12"
+                          height="12"
+                          viewBox="0 0 12 12"
+                          fill="none"
+                          xmlns="http://www.w3.org/2000/svg"
+                        >
+                          <path d="M12 0H0C5 0 12 12 12 12V0Z" fill="white" />
+                          <path
+                            d="M12 0H0C5 0 12 12 12 12"
+                            stroke="rgba(226, 232, 240, 0.6)"
+                            strokeWidth="1.2"
+                          />
+                        </svg>
+                      </div>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {/* First Bubble: Greeting */}
+                      <motion.div
+                        initial={
+                          hasTypedSummary
+                            ? { opacity: 1, y: 0 }
+                            : { opacity: 0, y: 10 }
+                        }
+                        animate={
+                          isTypingComplete
+                            ? { opacity: 1, y: 0 }
+                            : { opacity: 0, y: 10 }
+                        }
+                        transition={{
+                          duration: 0.5,
+                          ease: "easeOut",
+                          delay: 0.4,
+                        }}
+                        className="bg-white p-5 rounded-[24px] rounded-tl-none border border-slate-200/60 shadow-sm relative"
+                      >
+                        <p className="text-[15px] text-slate-700 leading-relaxed font-medium">
+                          {analysisResult?.reportInfo
+                            ? `안녕하세요! ${analysisResult.reportInfo.brandName} 계약서 분석을 완료했습니다.`
+                            : "계약서 분석이 완료되었습니다."}
+                        </p>
+                        {/* SVG Tail */}
+                        <div className="absolute top-[-1px] left-[-11px] w-[12px] h-[12px] pointer-events-none">
+                          <svg
+                            width="12"
+                            height="12"
+                            viewBox="0 0 12 12"
+                            fill="none"
+                            xmlns="http://www.w3.org/2000/svg"
+                          >
+                            <path d="M12 0H0C5 0 12 12 12 12V0Z" fill="white" />
+                            <path
+                              d="M12 0H0C5 0 12 12 12 12"
+                              stroke="rgba(226, 232, 240, 0.6)"
+                              strokeWidth="1.2"
+                            />
+                          </svg>
+                        </div>
+                      </motion.div>
+
+                      {/* Second Bubble: Risk Summary */}
+                      <motion.div
+                        initial={
+                          hasTypedSummary
+                            ? { opacity: 1, y: 0 }
+                            : { opacity: 0, y: 10 }
+                        }
+                        animate={
+                          isTypingComplete
+                            ? { opacity: 1, y: 0 }
+                            : { opacity: 0, y: 10 }
+                        }
+                        transition={{
+                          duration: 0.5,
+                          ease: "easeOut",
+                          delay: 0.8,
+                        }}
+                        className="bg-white p-5 rounded-[24px] rounded-tl-none border border-slate-200/60 shadow-sm relative"
+                      >
+                        <p className="text-[15px] text-slate-700 leading-relaxed font-medium">
+                          중요한 위험 조항{" "}
+                          <span className="font-bold text-red-600">
+                            {analysisResult?.results?.length || 0}건
+                          </span>
+                          이 발견되었습니다. 아래 내용을 확인해 보세요.
+                        </p>
+                        {/* SVG Tail */}
+                        <div className="absolute top-[-1px] left-[-11px] w-[12px] h-[12px] pointer-events-none">
+                          <svg
+                            width="12"
+                            height="12"
+                            viewBox="0 0 12 12"
+                            fill="none"
+                            xmlns="http://www.w3.org/2000/svg"
+                          >
+                            <path d="M12 0H0C5 0 12 12 12 12V0Z" fill="white" />
+                            <path
+                              d="M12 0H0C5 0 12 12 12 12"
+                              stroke="rgba(226, 232, 240, 0.6)"
+                              strokeWidth="1.2"
+                            />
+                          </svg>
+                        </div>
+                      </motion.div>
+                    </div>
+                  )}
 
                   {/* Risk Cards with staggered animation - Triggered after typing */}
                   <motion.div
                     variants={containerVariants}
-                    initial="hidden"
+                    initial={hasTypedSummary ? "visible" : "hidden"}
                     animate={
                       isTypingComplete && analysisResult?.status === "COMPLETED"
                         ? "visible"
@@ -378,9 +454,10 @@ const Result = () => {
           ) : (
             <motion.div
               key="pdf"
-              initial={{ opacity: 0, x: 10 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 10 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
               className="absolute inset-0 bg-slate-100 flex flex-col"
               ref={pdfContainerRef}
             >
