@@ -8,6 +8,10 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import java.util.UUID;
 import com.bareun.contract.global.entity.BaseEntity;
+import com.fasterxml.jackson.databind.JsonNode;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import lombok.Setter;
 
 
@@ -17,6 +21,7 @@ import lombok.Setter;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Contract extends BaseEntity {
 
+    // 파일명
     @Column(name = "name")
     private String name;
 
@@ -26,6 +31,10 @@ public class Contract extends BaseEntity {
 
     @Column(name = "origin_path", nullable = false)
     private String originPath;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "analysis_result", columnDefinition = "jsonb")
+    private JsonNode analysisResult;
 
     protected Contract(String name, String originPath) {
         this.name = name;

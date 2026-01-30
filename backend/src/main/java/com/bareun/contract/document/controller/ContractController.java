@@ -1,15 +1,21 @@
 package com.bareun.contract.document.controller;
 
-import com.bareun.contract.document.dto.request.ContractHighlightPositionRequestDto;
-import com.bareun.contract.document.dto.request.ContractReportRequestDto;
+import com.bareun.contract.contracts.entity.AnalysisData;
+import com.bareun.contract.contracts.entity.Contract;
+import com.bareun.contract.contracts.repository.AnalysisDataRepository;
+import com.bareun.contract.contracts.repository.ContractRepository;
 import com.bareun.contract.document.dto.response.AnalysisResultResponseDto;
 import com.bareun.contract.document.dto.response.ContractReportResponseDto;
 import com.bareun.contract.document.dto.response.FinalChecklistResponseDto;
 import com.bareun.contract.document.dto.response.ReportInfoResponseDto;
-import com.bareun.contract.document.mock.MockContractStorage;
 import com.bareun.contract.document.service.PdfHighlightService;
 import com.bareun.contract.document.service.PdfReportService;
+import com.bareun.contract.global.exception.GlobalException;
 import com.bareun.contract.global.response.CommonResponse;
+import com.bareun.contract.global.response.ResultCode;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -20,8 +26,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.List;
-import java.util.Map;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @RestController("documentContractController")
@@ -29,35 +35,191 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ContractController {
 
-    // In-memory mock storage for report/position data (swagger 테스트용)
-    private final MockContractStorage storage;
     // PDF 하이라이트 생성 서비스
     private final PdfHighlightService pdfService;
     // PDF 리포트 생성 서비스
     private final PdfReportService pdfReportService;
 
-    // 계약서 분석 리포트 조회 (없으면 ANALYZING 반환)
+    // DB 에서 데이터 가져오기
+    private final ContractRepository contractRepository;
+    private final AnalysisDataRepository analysisDataRepository;
+
+    private final ObjectMapper objectMapper;
+
+    // 계약서 분석 리포트 조회
     @GetMapping("/{contractId}/report")
     public CommonResponse<ContractReportResponseDto> getReport(
-            @PathVariable java.util.UUID contractId,
+            @PathVariable UUID contractId,
             @RequestHeader("X-ACCESS-TOKEN") String token
     ) {
-        ContractReportResponseDto response = storage.getReport(contractId)
-                .map(report -> toResponse(report, storage.getPositions(contractId), contractId))
-                .orElse(new ContractReportResponseDto(
-                        contractId,
-                        "ANALYZING",
-                        "2026_가맹계약서_원본.pdf",
-                        null,
-                        List.of(),
-                        List.of()
+        Contract contract = contractRepository.findById(contractId)
+                .orElseThrow(() -> new GlobalException(ResultCode.DOCUMENT_REPORT_NOT_FOUND));
+
+        if (!"COMPLETED".equalsIgnoreCase(contract.getStatus())) {
+            ContractReportResponseDto response = new ContractReportResponseDto(
+                    contractId,
+                    contract.getStatus(),
+                    contract.getName(),
+                    null,
+                    List.of(),
+                    List.of()
+            );
+            return CommonResponse.success(response);
+        }
+
+        Object rawAnalysisData = contract.getAnalysisResult();
+
+        // null 방지
+        if (rawAnalysisData == null) {
+            ContractReportResponseDto response = new ContractReportResponseDto(
+                    contractId,
+                    contract.getStatus(),
+                    contract.getName(),
+                    new ReportInfoResponseDto(null, null),
+                    List.of(),
+                    List.of()
+            );
+            return CommonResponse.success(response);
+        }
+
+        JsonNode root = toJsonNode(rawAnalysisData);
+
+        // results에서 cid 추출
+        List<UUID> cids = extractCids(root);
+
+        // cid로 AnalysisData.content 조회 
+        List<AnalysisData> rows = cids.isEmpty()
+                ? List.of()
+                : analysisDataRepository.findByContractAndChunkIdIn(contract, cids);
+
+        Map<UUID, String> contentByCid = rows.stream()
+                .filter(r -> r.getChunkId() != null)
+                .collect(Collectors.toMap(
+                        AnalysisData::getChunkId,
+                        AnalysisData::getContent,
+                        (a, b) -> a
                 ));
+
+        String analysisDate = rows.stream()
+                .map(AnalysisData::getUpdatedAt)
+                .filter(Objects::nonNull)
+                .max(Comparator.naturalOrder())
+                .map(dt -> dt.format(DateTimeFormatter.ISO_LOCAL_DATE))
+                .orElse(null);
+
+        // JSON + content 매핑해서 results/finalChecklist 생성
+        ParsedAiResult parsed = parseAiResult(root, contentByCid);
+
+        // 응답 생성
+        ContractReportResponseDto response = new ContractReportResponseDto(
+                contractId,
+                contract.getStatus(),
+                contract.getName(),
+                new ReportInfoResponseDto(null, analysisDate), // brandName은 임시 null
+                parsed.results(),
+                parsed.finalChecklist()
+        );
+
         return CommonResponse.success(response);
     }
 
+    private JsonNode toJsonNode(Object raw) {
+        try {
+            if (raw instanceof JsonNode node) return node;
+            if (raw instanceof String s) return objectMapper.readTree(s);
+            return objectMapper.valueToTree(raw);
+        } catch (JsonProcessingException e) {
+            return objectMapper.createObjectNode();
+        }
+    }
+
+    // analysisData.results[]에서 cid 목록을 추출
+    private List<UUID> extractCids(JsonNode root) {
+        JsonNode resultsNode = root.get("results");
+        if (resultsNode == null || !resultsNode.isArray() || resultsNode.isEmpty()) {
+            return List.of();
+        }
+
+        List<UUID> cids = new ArrayList<>();
+        for (JsonNode n : resultsNode) {
+            UUID cid = uuidOrNull(n.get("cid"));
+            if (cid != null) cids.add(cid);
+        }
+        return cids;
+    }
+
+    private ParsedAiResult parseAiResult(JsonNode root, Map<UUID, String> contentByCid) {
+
+        // results
+        List<AnalysisResultResponseDto> results = new ArrayList<>();
+        JsonNode resultsNode = root.get("results");
+
+        if (resultsNode != null && resultsNode.isArray()) {
+            for (JsonNode n : resultsNode) {
+                UUID cid = uuidOrNull(n.get("cid"));
+                String text = (cid == null) ? null : contentByCid.get(cid); 
+
+                results.add(new AnalysisResultResponseDto(
+                        cid,
+                        textOrNull(n.get("tag")),
+                        textOrNull(n.get("tagName")),
+                        text,
+                        textOrNull(n.get("aiAnalysis")),
+                        textOrNull(n.get("negotiationScript")),
+                        textOrNull(n.get("checkItem"))
+                ));
+            }
+        }
+
+        // finalChecklist 
+        List<FinalChecklistResponseDto> finalChecklist = new ArrayList<>();
+        JsonNode fcNode = root.get("finalChecklist");
+
+        if (fcNode != null) {
+            if (fcNode.isArray()) {
+                for (JsonNode n : fcNode) {
+                    finalChecklist.add(new FinalChecklistResponseDto(
+                            textOrNull(n.get("title")),
+                            textOrNull(n.get("content"))
+                    ));
+                }
+            } else if (fcNode.isObject()) {
+                finalChecklist.add(new FinalChecklistResponseDto(
+                        textOrNull(fcNode.get("title")),
+                        textOrNull(fcNode.get("content"))
+                ));
+            }
+        }
+
+        return new ParsedAiResult(
+                Collections.unmodifiableList(results),
+                Collections.unmodifiableList(finalChecklist)
+        );
+    }
+
+    private String textOrNull(JsonNode n) {
+        return (n == null || n.isNull()) ? null : n.asText();
+    }
+
+    private UUID uuidOrNull(JsonNode n) {
+        if (n == null || n.isNull()) return null;
+        try {
+            return UUID.fromString(n.asText());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private record ParsedAiResult(
+            List<AnalysisResultResponseDto> results,
+            List<FinalChecklistResponseDto> finalChecklist
+    ) {}
+
+    // ============== 하이라이트 PDF 다운로드 ==================
+
     @GetMapping("/{contractId}/download/highlight")
     public ResponseEntity<Resource> downloadHighlighted(
-            @PathVariable java.util.UUID contractId,
+            @PathVariable UUID contractId,
             @RequestHeader("X-ACCESS-TOKEN") String token
     ) throws IOException {
 
@@ -73,9 +235,11 @@ public class ContractController {
                 .body(new FileSystemResource(pdf));
     }
 
+    // ============== AI 분석 리포트 PDF 다운로드 ==================
+
     @GetMapping("/{contractId}/download/report")
     public ResponseEntity<Resource> downloadReport(
-            @PathVariable java.util.UUID contractId,
+            @PathVariable UUID contractId,
             @RequestHeader("X-ACCESS-TOKEN") String token
     ) throws IOException {
 
@@ -89,63 +253,5 @@ public class ContractController {
                 )
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .body(new FileSystemResource(pdf));
-    }
-
-    // 저장된 report + 좌표 정보를 응답 DTO 형태로 변환
-    private ContractReportResponseDto toResponse(
-            ContractReportRequestDto req,
-            List<ContractHighlightPositionRequestDto> positions,
-            java.util.UUID contractId
-    ) {
-        Map<java.util.UUID, String> textByCid = positions.stream()
-                .filter(pos -> pos.linebox() != null && pos.linebox().text() != null && !pos.linebox().text().isBlank())
-                .collect(Collectors.toMap(
-                        ContractHighlightPositionRequestDto::cid,
-                        pos -> pos.linebox().text(),
-                        (first, ignored) -> first
-                ));
-
-        ReportInfoResponseDto reportInfo = req.reportInfo() == null
-                ? null
-                : new ReportInfoResponseDto(
-                        req.reportInfo().brandName(),
-                        req.reportInfo().analysisDate()
-                );
-
-        java.util.UUID resolvedContractId = req.contractId() == null
-                ? contractId
-                : req.contractId();
-
-        List<AnalysisResultResponseDto> results = req.results() == null
-                ? List.of()
-                : req.results().stream()
-                        .map(r -> new AnalysisResultResponseDto(
-                                r.cid(),
-                                r.tag(),
-                                r.tagName(),
-                                textByCid.get(r.cid()),
-                                r.aiAnalysis(),
-                                r.negotiationScript(),
-                                r.checkItem()
-                        ))
-                        .toList();
-
-        List<FinalChecklistResponseDto> finalChecklist = req.finalChecklist() == null
-                ? List.of()
-                : req.finalChecklist().stream()
-                        .map(c -> new FinalChecklistResponseDto(
-                                c.title(),
-                                c.content()
-                        ))
-                        .toList();
-
-        return new ContractReportResponseDto(
-                resolvedContractId,
-                "COMPLETED",
-                req.fileName(),
-                reportInfo,
-                results,
-                finalChecklist
-        );
     }
 }
