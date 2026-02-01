@@ -35,18 +35,23 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ContractController {
 
-    // PDF 하이라이트 생성 서비스
+    // PDF 하이라이트 생성 
     private final PdfHighlightService pdfService;
-    // PDF 리포트 생성 서비스
+    // PDF 리포트 생성 
     private final PdfReportService pdfReportService;
 
-    // DB 에서 데이터 가져오기
+    // DB에서 데이터 가져오기
     private final ContractRepository contractRepository;
     private final AnalysisDataRepository analysisDataRepository;
 
     private final ObjectMapper objectMapper;
 
-    // 계약서 분석 리포트 조회
+    /**
+     * 계약서 분석 리포트 조회
+     * @param contractId
+     * @param token
+     * @return CommonResponse<ContractReportResponseDto>
+     */
     @GetMapping("/{contractId}/report")
     public CommonResponse<ContractReportResponseDto> getReport(
             @PathVariable UUID contractId,
@@ -107,10 +112,9 @@ public class ContractController {
                 .map(dt -> dt.format(DateTimeFormatter.ISO_LOCAL_DATE))
                 .orElse(null);
 
-        // JSON + content 매핑해서 results/finalChecklist 생성
+        // JSON + content 매핑 
         ParsedAiResult parsed = parseAiResult(root, contentByCid);
 
-        // 응답 생성
         ContractReportResponseDto response = new ContractReportResponseDto(
                 contractId,
                 contract.getStatus(),
@@ -148,6 +152,7 @@ public class ContractController {
         return cids;
     }
 
+    // 응답 DTO 생성
     private ParsedAiResult parseAiResult(JsonNode root, Map<UUID, String> contentByCid) {
 
         // results
@@ -215,15 +220,37 @@ public class ContractController {
             List<FinalChecklistResponseDto> finalChecklist
     ) {}
 
-    // ============== 하이라이트 PDF 다운로드 ==================
-
+    /**
+     * 하이라이트 PDF 다운로드
+     * @param contractId
+     * @param token
+     * @return ResponseEntity<Resource> (application/pdf)
+     * @throws IOException
+     */
     @GetMapping("/{contractId}/download/highlight")
     public ResponseEntity<Resource> downloadHighlighted(
             @PathVariable UUID contractId,
             @RequestHeader("X-ACCESS-TOKEN") String token
     ) throws IOException {
 
-        File pdf = pdfService.generateHighlightedPdf(contractId);
+        Contract contract = contractRepository.findById(contractId)
+                .orElseThrow(() -> new GlobalException(ResultCode.DOCUMENT_REPORT_NOT_FOUND));
+
+        File pdf;
+        Object rawAnalysisData = contract.getAnalysisResult();
+        // 완료되지 않았거나 분석 데이터가 없으면 원본 PDF 반환
+        if (!"COMPLETED".equalsIgnoreCase(contract.getStatus())
+                || rawAnalysisData == null) {
+            pdf = resolveOriginalPdf(contract);
+        } else {
+            JsonNode root = toJsonNode(rawAnalysisData);
+            List<UUID> cids = extractCids(root);
+            if (cids.isEmpty()) {
+                pdf = resolveOriginalPdf(contract);
+            } else {
+                pdf = pdfService.generateHighlightedPdf(contractId, cids);
+            }
+        }
 
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
@@ -235,8 +262,27 @@ public class ContractController {
                 .body(new FileSystemResource(pdf));
     }
 
-    // ============== AI 분석 리포트 PDF 다운로드 ==================
+    // 하이라이트 없는 경우 원본 PDF 반환
+    private File resolveOriginalPdf(Contract contract) {
+        String originPath = contract.getOriginPath();
+        if (originPath == null || originPath.isBlank()) {
+            throw new GlobalException(ResultCode.DOCUMENT_ORIGINAL_NOT_FOUND);
+        }
+        File file = new File(originPath);
+        if (!file.exists()) {
+            throw new GlobalException(ResultCode.DOCUMENT_ORIGINAL_NOT_FOUND);
+        }
+        return file;
+    }
 
+    
+    /**
+     * AI 분석 리포트 PDF 다운로드
+     * @param contractId
+     * @param token
+     * @return ResponseEntity<Resource> (application/pdf)
+     * @throws IOException
+     */
     @GetMapping("/{contractId}/download/report")
     public ResponseEntity<Resource> downloadReport(
             @PathVariable UUID contractId,

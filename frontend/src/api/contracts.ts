@@ -14,7 +14,7 @@ export const uploadContract = async (
   formData.append("file", file);
   formData.append("name", file.name);
 
-  const response = await axios.post<ContractUploadResponse>(
+  const response = await axios.post<ApiResponse<ContractUploadResponse>>(
     `${API_BASE_URL}/contracts/upload`,
     formData,
     {
@@ -24,7 +24,7 @@ export const uploadContract = async (
     },
   );
 
-  return response.data;
+  return response.data.data;
 };
 
 export const downloadReport = async (
