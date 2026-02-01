@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import com.bareun.contract.global.exception.GlobalException;
 import com.bareun.contract.global.response.ResultCode;
+import com.bareun.contract.global.metrics.CsvMetricsWriter;
 
 
 import java.io.File;
@@ -36,17 +37,18 @@ public class ContractUploadService {
 
     private final AnalysisDataRepository analysisDataRepository;
     private final PdfExtractor pdfExtractor;
+    private final CsvMetricsWriter csvMetricsWriter;
 
     public ContractUploadResponse upload(MultipartFile file, String filename) {
         validatePdf(file);
 
-        // Contract 엔티티를 먼저 저장해 ID 확보
+        long startAt = System.currentTimeMillis();
+
         Contract contract = Contract.create(filename, "");
         contractRepository.save(contract);
         UUID contractId = contract.getId();
         System.out.println("[upload] contractId=" + contractId + ", filename=" + filename);
 
-        // 파일 저장
         String path;
         File savedFile;
        try {
@@ -56,10 +58,8 @@ public class ContractUploadService {
             throw new GlobalException(ResultCode.FILE_SAVE_FAILED);
         }
 
-        // AccessToken 생성
         String accessToken = tokenGenerator.generate();
 
-        // AccessToken Redis 저장
         tokenRepository.save(accessToken, contractId);
 
         contract.setOriginPath(path);
@@ -69,6 +69,7 @@ public class ContractUploadService {
             List<AnalysisData> extractedChunks = pdfExtractor.process(savedFile, contract);
 
             analysisDataRepository.saveAll(extractedChunks);
+            csvMetricsWriter.logEvent("ai_dispatch", contractId.toString(), System.currentTimeMillis() - startAt);
             aiClientService.sendToAiServer(contract, extractedChunks);
 
         } catch (Exception e) {
@@ -76,11 +77,11 @@ public class ContractUploadService {
             throw new GlobalException(ResultCode.PDF_ANALYSIS_FAILED);
         }
 
+        csvMetricsWriter.logEvent("upload_response", contractId.toString(), System.currentTimeMillis() - startAt);
         return ContractUploadResponse.from(contract,accessToken);
     }
 
     private void validatePdf(MultipartFile file) {
-        // TODO : 다른 검증 사항 추가
         if(!Objects.equals(file.getContentType(), "application/pdf")) {
             throw new GlobalException(ResultCode.INVALID_FILE_TYPE);
 }

@@ -5,6 +5,7 @@ import com.bareun.contract.contracts.entity.Contract;
 import com.bareun.contract.contracts.repository.ContractRepository;
 import com.bareun.contract.global.exception.GlobalException;
 import com.bareun.contract.global.response.ResultCode;
+import com.bareun.contract.global.metrics.CsvMetricsWriter;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.transaction.Transactional;
@@ -22,6 +23,7 @@ public class ContractService {
 
     private final ContractRepository contractRepository;
     private final ObjectMapper objectMapper;
+    private final CsvMetricsWriter csvMetricsWriter;
 
     @Transactional
 public void saveAiAnalysisToContract(AiCallbackRequest request) {
@@ -47,7 +49,7 @@ finalReportMap.put(
     "finalChecklist",
     finalChecklistNode.isArray() ? finalChecklistNode : objectMapper.createArrayNode()
 );
-    // (선택) 원문도 함께 저장하고 싶으면
+
     // finalReportMap.put("raw", payload);
 
     contract.setAnalysisResult(objectMapper.valueToTree(finalReportMap));
