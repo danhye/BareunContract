@@ -1,10 +1,8 @@
 package com.bareun.contract.contracts.dto;
 
-
-import java.util.List;
-import java.util.Map;
+import com.fasterxml.jackson.databind.JsonNode;
 
 public record AiCallbackRequest(
         String contractId,
-        List<Map<String, Object>> results
+        JsonNode payload
 ) {}

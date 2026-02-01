@@ -1,5 +1,6 @@
 from fastapi import FastAPI, File, UploadFile, Form, BackgroundTasks,HTTPException
 from pydantic import BaseModel
+import httpx
 from typing import List, Dict, Any
 import os
 from dotenv import load_dotenv 
@@ -27,14 +28,27 @@ async def analyze_contract(background_tasks: BackgroundTasks,
         
         # 2. 민서님 함수
 
-        clean_data_list = await process_contract_and_tag(request, api_key)
+        clean_data_list = process_contract_and_tag(request, api_key)
         
         print("✅ [Step 1 완료] 깔끔한 데이터 리스트 생성됨. RAG로 넘깁니다.")
         print([clean_data_list[:20]])
         # 3. RAG 함수 실행
-        result = await analyze_contract_with_rag(clean_data_list[:10], api_key)
+        result = analyze_contract_with_rag(clean_data_list[:10], api_key)
         print(result)
-        return result
+        payload = {
+            "contractId": contractId,
+            "payload": result
+        }
+
+        async with httpx.AsyncClient() as client:
+             await client.post(
+                "http://localhost:8080/api/contracts/callback",
+                json=payload,
+                timeout=1800.0
+             )
+
+        return {"status": "success"}
+
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

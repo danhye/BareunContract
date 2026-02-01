@@ -57,7 +57,7 @@ public class AiClientService {
 
                 HttpHeaders headers = new HttpHeaders();
                 headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-                restTemplate.postForEntity("http://localhost:5000/analyze-file", new HttpEntity<>(body, headers), String.class);
+                restTemplate.postForEntity("http://localhost:8000/analyze-file", new HttpEntity<>(body, headers), String.class);
             } finally {
                 if (tempFile.exists()) tempFile.delete();
             }

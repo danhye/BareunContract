@@ -24,27 +24,33 @@ public class ContractService {
     private final ObjectMapper objectMapper;
 
     @Transactional
-    public void saveAiAnalysisToContract(AiCallbackRequest request) {
-        UUID contractUuid = UUID.fromString(request.contractId());
-        Contract contract = contractRepository.findById(contractUuid)
-                .orElseThrow(() -> new GlobalException(ResultCode.DOCUMENT_REPORT_NOT_FOUND));
+public void saveAiAnalysisToContract(AiCallbackRequest request) {
+    UUID contractUuid = UUID.fromString(request.contractId());
+    Contract contract = contractRepository.findById(contractUuid)
+            .orElseThrow(() -> new GlobalException(ResultCode.DOCUMENT_REPORT_NOT_FOUND));
 
-        Map<String, Object> finalReportMap = new HashMap<>();
-        finalReportMap.put("contractId", request.contractId());
-        finalReportMap.put("fileName", null);
-        finalReportMap.put("reportInfo", null);
-        finalReportMap.put("results", request.results());
-        finalReportMap.put("finalChecklist", Collections.emptyList());
+    JsonNode payload = request.payload();
 
-        try {
-            JsonNode finalJsonNode = objectMapper.valueToTree(finalReportMap);
-            contract.setAnalysisResult(finalJsonNode);
+JsonNode resultsNode = payload.path("results");
+JsonNode finalChecklistNode = payload.path("finalChecklist");
 
-            contract.setStatus("COMPLETED");
-            contractRepository.save(contract);
+    Map<String, Object> finalReportMap = new HashMap<>();
+    finalReportMap.put("contractId", request.contractId());
+    finalReportMap.put("fileName", payload.path("fileName").isMissingNode() ? null : payload.path("fileName").asText());
+    finalReportMap.put("reportInfo", payload.path("reportInfo").isMissingNode() ? null : payload.path("reportInfo"));
+    finalReportMap.put(
+    "results",
+    resultsNode.isArray() ? resultsNode : objectMapper.createArrayNode()
+);
 
-        } catch (IllegalArgumentException e) {
-            throw new GlobalException(ResultCode.PDF_ANALYSIS_FAILED);
-        }
-    }
+finalReportMap.put(
+    "finalChecklist",
+    finalChecklistNode.isArray() ? finalChecklistNode : objectMapper.createArrayNode()
+);
+    // (선택) 원문도 함께 저장하고 싶으면
+    // finalReportMap.put("raw", payload);
+
+    contract.setAnalysisResult(objectMapper.valueToTree(finalReportMap));
+    contract.setStatus("COMPLETED");
+}
 }

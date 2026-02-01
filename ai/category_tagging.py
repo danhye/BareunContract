@@ -315,10 +315,11 @@ def parse_contract_text(raw_text):
         clean_content = clean_content.strip()
 
         parsed_data.append({
-            "cid": cid.strip(),
-            "article": title.strip(),
-            "content": clean_content,
-            "categories": [],
+            "cid": cid.strip(),          # 요청하신 대로 대문자 CID
+            "article": title.strip(),    # article 유지
+            "content": clean_content,  # content -> paragraph로 변경
+            "categories": [],  # content -> paragraph로 변경
+            # category는 나중에 채움
         })
     return parsed_data
 
@@ -390,7 +391,7 @@ async def process_contract_and_tag(raw_text, api_key):
 
     for i in range(0, total_count, BATCH_SIZE):
         batch_items = full_data[i : i + BATCH_SIZE]
-        batch_contents = [item['content'] for item in batch_items]
+        batch_contents = [item['content'] for item in batch_items] # content -> paragraph
         
         # ★ await를 붙여서 GPT 응답이 올 때까지 확실히 기다림
         categories_result = await get_categories_from_gpt(batch_contents, client)
@@ -398,6 +399,8 @@ async def process_contract_and_tag(raw_text, api_key):
         # 결과 합치기
         if len(categories_result) == len(batch_items):
             for idx, cats in enumerate(categories_result):
+                # 🔴 중요: 리스트(["interior"])를 문자열("interior")로 변환
+                # 만약 ["penalty", "termination"] 처럼 2개면 콤마로 이음
                 batch_items[idx]['categories'] = cats if cats else ["normal"]
         else:
             for item in batch_items: 
