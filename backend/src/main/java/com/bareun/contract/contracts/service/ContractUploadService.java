@@ -7,7 +7,7 @@ import com.bareun.contract.contracts.entity.Contract;
 import com.bareun.contract.contracts.repository.AnalysisDataRepository;
 import com.bareun.contract.contracts.repository.ContractRepository;
 import com.bareun.contract.contracts.security.ContractAccessTokenGenerator;
-import com.bareun.contract.contracts.security.ContractTokenRepository;
+import com.bareun.contract.contracts.security.RedisContractTokenRepository;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -40,7 +40,7 @@ public class ContractUploadService {
     private final FileStorageService fileStorageService;
 
     private final ContractAccessTokenGenerator tokenGenerator;
-    private final ContractTokenRepository tokenRepository;
+    private final RedisContractTokenRepository tokenRepository;
 
     private final AnalysisDataRepository analysisDataRepository;
     private final PdfExtractor pdfExtractor;
