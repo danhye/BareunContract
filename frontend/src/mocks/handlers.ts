@@ -75,10 +75,12 @@ export const handlers = [
 
     return HttpResponse.json(
       {
-        contractId: "c_mock_12345",
-        accessToken: "at_mock_access_token",
-        originalFileName: filename || file.name,
-        uploadedAt: new Date().toISOString(),
+        data: {
+          contractId: "c_mock_12345",
+          accessToken: "at_mock_access_token",
+          originalFileName: filename || file.name,
+          uploadedAt: new Date().toISOString(),
+        },
       },
       { status: 201 },
     );

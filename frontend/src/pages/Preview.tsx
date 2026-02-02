@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { Document, Page, pdfjs } from "react-pdf";
 import { ChevronRight, Check, FileText, ChevronLeft } from "lucide-react";
 import { useContract } from "../hooks/useContract";
+import { motion, AnimatePresence } from "framer-motion";
+import DocumentSkeleton from "../components/common/DocumentSkeleton";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 
@@ -15,6 +17,7 @@ const Preview = () => {
   const [numPages, setNumPages] = useState<number>(0);
   const [pageNumber, setPageNumber] = useState<number>(1);
   const [containerWidth, setContainerWidth] = useState<number>(0);
+  const [isPageRendered, setIsPageRendered] = useState(false);
 
   useEffect(() => {
     if (!file) {
@@ -27,16 +30,22 @@ const Preview = () => {
   }
 
   const handleNext = () => {
-    if (pageNumber < numPages) setPageNumber((prev) => prev + 1);
+    if (pageNumber < numPages) {
+      setPageNumber((prev) => prev + 1);
+    }
   };
 
   const handlePrev = () => {
-    if (pageNumber > 1) setPageNumber((prev) => prev - 1);
+    if (pageNumber > 1) {
+      setPageNumber((prev) => prev - 1);
+    }
   };
 
   const startAnalysis = async () => {
     await handleUpload();
   };
+
+  const skeletonWidth = containerWidth ? containerWidth - 32 : 300;
 
   return (
     <div className="h-full relative flex flex-col overflow-hidden">
@@ -50,30 +59,59 @@ const Preview = () => {
         }}
       >
         {file ? (
-          <div className="bg-white shadow-xl rounded-xl overflow-hidden border border-slate-200">
-            <Document
-              file={file}
-              onLoadSuccess={onDocumentLoadSuccess}
-              loading={
-                <div className="flex flex-col items-center justify-center h-64 w-full">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-2"></div>
-                  <span className="text-slate-500 text-sm">로딩 중...</span>
-                </div>
-              }
-              error={
-                <div className="flex flex-col items-center justify-center p-8 text-red-500 text-center">
-                  <FileText className="w-8 h-8 mb-2 opacity-50" />
-                  <span>PDF를 불러올 수 없습니다.</span>
-                </div>
-              }
+          <div
+            className="relative shadow-xl rounded-xl overflow-hidden border border-slate-200 bg-white"
+            style={{ width: skeletonWidth, minHeight: !isPageRendered ? skeletonWidth * 1.414 : "auto" }}
+          >
+            <AnimatePresence>
+              {!isPageRendered && (
+                <motion.div
+                  key="skeleton"
+                  initial={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.3 }}
+                  className="absolute inset-0 z-10"
+                >
+                  <DocumentSkeleton width={skeletonWidth} />
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/*
+              - [x] Premium Skeleton Design (Toss style)
+                  - [x] Update `DocumentSkeleton` with realistic contract structure
+                  - [x] Implement smooth wave-shimmer animation
+                  - [x] Verify premium feel
+              - [x] Fix Document Skeleton compilation errors
+                  - [x] Move sub-components out of render
+                  - [x] Ensure stable animation state
+            */}
+
+            <motion.div
+              animate={{ opacity: isPageRendered ? 1 : 0 }}
+              transition={{ duration: 0.4 }}
+              className={isPageRendered ? "relative z-0" : "absolute inset-0 invisible"}
             >
-              <Page
-                pageNumber={pageNumber}
-                width={containerWidth ? containerWidth - 32 : 300} // Dynamic width minus padding
-                renderTextLayer={false}
-                renderAnnotationLayer={false}
-              />
-            </Document>
+              <Document
+                file={file}
+                onLoadSuccess={onDocumentLoadSuccess}
+                loading={null}
+                error={
+                  <div className="flex flex-col items-center justify-center p-8 text-red-500 text-center">
+                    <FileText className="w-8 h-8 mb-2 opacity-50" />
+                    <span>PDF를 불러올 수 없습니다.</span>
+                  </div>
+                }
+              >
+                <Page
+                  pageNumber={pageNumber}
+                  width={containerWidth ? containerWidth - 32 : 300}
+                  onRenderSuccess={() => setIsPageRendered(true)}
+                  renderTextLayer={false}
+                  renderAnnotationLayer={false}
+                />
+              </Document>
+            </motion.div>
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center h-full text-slate-400">
