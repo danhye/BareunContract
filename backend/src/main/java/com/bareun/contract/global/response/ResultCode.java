@@ -20,7 +20,12 @@ public enum ResultCode {
 
     DOCUMENT_REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, 4000, "AI 분석 결과가 없습니다."),
     DOCUMENT_ORIGINAL_NOT_FOUND(HttpStatus.NOT_FOUND, 4001, "원본 PDF 파일을 찾을 수 없습니다."),
-    DOCUMENT_HIGHLIGHT_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 4002, "하이라이트 PDF 생성에 실패했습니다.");;
+    DOCUMENT_HIGHLIGHT_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 4002, "하이라이트 PDF 생성에 실패했습니다."),
+
+    TOKEN_MISSING(HttpStatus.UNAUTHORIZED, 5000, "접근 토큰이 없습니다."),
+    TOKEN_INVALID(HttpStatus.UNAUTHORIZED, 5001, "유효하지 않은 접근 토큰입니다."),
+    TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, 5002, "접근 토큰이 만료되었습니다."),
+    UNAUTHORIZED_ACCESS(HttpStatus.UNAUTHORIZED, 5003, "인증되지 않은 접근입니다.");
 
     private final HttpStatus status;
     private final int code;
