@@ -1,4 +1,4 @@
-# ai/rag_output.py
+﻿# ai/rag_output.py
 
 import json
 from openai import OpenAI 
@@ -12,9 +12,9 @@ except ImportError:
     print("❌ [Import Error] database.py 또는 toxic.py 누락")
     TOXIC_TAGS = {}
 
-def search_with_tag_filter(user_text, tag_key):
+async def search_with_tag_filter(user_text, tag_key):
     try:
-        query_vector = get_embedding(user_text)
+        query_vector = await get_embedding(user_text)
         if not query_vector: return None
 
         rag_filter = models.Filter(
@@ -31,7 +31,7 @@ def search_with_tag_filter(user_text, tag_key):
     except Exception:
         return None
 
-def analyze_contract_with_rag(input_chunks, api_key):
+async def analyze_contract_with_rag(input_chunks, api_key):
     print("🚀 [RAG Step] 2단계: 검색 및 최종 분석 시작")
     analyzed_results = []
 
@@ -61,7 +61,7 @@ def analyze_contract_with_rag(input_chunks, api_key):
                 tag_info = TOXIC_TAGS[target_tag]
                 
                 print(f"   🔎 검색 중... [{idx}번] {target_tag}")
-                rag_data = search_with_tag_filter(chunk["content"], target_tag)
+                rag_data = await search_with_tag_filter(chunk["content"], target_tag)
                 
                 standard_text = rag_data.get("text", "") if rag_data else "관련 비교 데이터 없음"
                 ref_info = f"(출처: {rag_data.get('reference', 'DB')})" if rag_data else ""
@@ -162,3 +162,4 @@ def analyze_contract_with_rag(input_chunks, api_key):
             "results": fallback_results,
             "finalChecklist": [{"title": "시스템 오류", "content": "AI 분석을 완료하지 못했습니다."}]
         }
+
