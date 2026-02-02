@@ -1,55 +1,64 @@
-version: '3.8'
+﻿version: '3.8'
 
 services:
-  # 1. 메인 DB (MySQL -> PostgreSQL로 교체됨)
   db:
     image: postgres:15-alpine
     container_name: team_db
     environment:
-      POSTGRES_USER: teamuser      # 아이디
-      POSTGRES_PASSWORD: teamuser123 # 비밀번호
-      POSTGRES_DB: teamdb          # DB 이름
+      POSTGRES_USER: teamuser
+      POSTGRES_PASSWORD: teamuser123
+      POSTGRES_DB: teamdb
     ports:
-      - "5432:5432"                # 포트가 3306에서 5432로 변경됨
+      - "5432:5432"
     volumes:
-      - ./db_data:/var/lib/postgresql/data # 데이터 저장소
+      - ./db_data:/var/lib/postgresql/data
 
-  # 2. Redis (그대로 유지)
   redis:
     image: redis:alpine
     container_name: team_redis
     ports:
       - "6379:6379"
 
-  # 3. 벡터 DB (Qdrant 추가됨 - AI 검색용)
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: team_rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+
   qdrant:
     image: qdrant/qdrant:latest
     container_name: team_qdrant
     ports:
-      - "6333:6333" # Qdrant API 포트
+      - "6333:6333"
     volumes:
-      - ./qdrant_data:/qdrant/storage # 벡터 데이터 저장소
+      - ./qdrant_data:/qdrant/storage
+    restart: always
 
-  # 4. 백엔드 (Spring Boot)
   backend:
     build: ./backend
     container_name: team_backend
     ports:
       - "8080:8080"
     volumes:
-      - ./backend:/app
+      - ./shared/payloads:/shared/payloads
     environment:
-      # ★중요: 주소가 postgresql로 바뀌었고 포트도 5432로 바뀜
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/teamdb
       SPRING_DATASOURCE_USERNAME: teamuser
       SPRING_DATASOURCE_PASSWORD: teamuser123
       SPRING_REDIS_HOST: redis
       SPRING_REDIS_PORT: 6379
+      SPRING_RABBITMQ_HOST: rabbitmq
+      APP_PAYLOAD_BASE_PATH: /shared/payloads
+      GRADLE_USER_HOME: /tmp/gradle
     depends_on:
       - db
       - redis
+      - rabbitmq
 
-  # 5. AI (FastAPI)
   ai:
     build: ./ai
     container_name: team_ai
@@ -57,14 +66,23 @@ services:
       - "8000:8000"
     volumes:
       - ./ai:/app
+      - ./shared/payloads:/shared/payloads
+    env_file:
+      - ./ai/.env
     environment:
       DB_HOST: db
       REDIS_HOST: redis
-      # ★중요: AI가 벡터 DB를 찾을 수 있게 주소 알려줌
       QDRANT_HOST: qdrant
       QDRANT_PORT: 6333
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: guest
+      RABBITMQ_PASS: guest
+      RABBITMQ_EXCHANGE: ai.analysis.exchange
+      RABBITMQ_QUEUE: ai.analysis.queue
+      RABBITMQ_ROUTING_KEY: ai.analysis
 
-  # 6. 프론트엔드 (React)
+  # 7. 프론트엔드 (React)
   frontend:
     build: ./frontend
     container_name: team_frontend
@@ -75,4 +93,5 @@ services:
       - /app/node_modules
     stdin_open: true
     environment:
+      VITE_PROXY_TARGET: http://backend:8080
       REACT_APP_API_URL: http://localhost:8080
