@@ -1,7 +1,6 @@
-version: '3.8'
+﻿version: '3.8'
 
 services:
-  # 1. DB (PostgreSQL)
   db:
     image: postgres:15-alpine
     container_name: team_db
@@ -14,55 +13,52 @@ services:
     volumes:
       - ./db_data:/var/lib/postgresql/data
 
-  # 2. Redis
   redis:
     image: redis:alpine
     container_name: team_redis
     ports:
       - "6379:6379"
 
-  # 3. RabbitMQ (추가됨! ★)
   rabbitmq:
     image: rabbitmq:3-management-alpine
     container_name: team_rabbitmq
     ports:
-      - "5672:5672"   # 통신 포트
-      - "15672:15672" # 관리자 UI 포트
+      - "5672:5672"
+      - "15672:15672"
     environment:
       RABBITMQ_DEFAULT_USER: guest
       RABBITMQ_DEFAULT_PASS: guest
 
-  # 4. Qdrant (벡터 DB)
   qdrant:
-    image: qdrant/qdrant:latest 
+    image: qdrant/qdrant:latest
     container_name: team_qdrant
     ports:
-      - "6333:6333" 
+      - "6333:6333"
     volumes:
       - ./qdrant_data:/qdrant/storage
     restart: always
 
-  # 5. 백엔드 (Spring Boot)
   backend:
     build: ./backend
     container_name: team_backend
     ports:
-      - "8080:8080"  # 젠킨스가 이 포트를 쓰면 충돌납니다! (아래에서 해결)
+      - "8080:8080"
     volumes:
-      - ./backend:/app
+      - ./shared/payloads:/shared/payloads
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/teamdb
       SPRING_DATASOURCE_USERNAME: teamuser
       SPRING_DATASOURCE_PASSWORD: teamuser123
       SPRING_REDIS_HOST: redis
       SPRING_REDIS_PORT: 6379
-      SPRING_RABBITMQ_HOST: rabbitmq # MQ 연결 정보 추가
+      SPRING_RABBITMQ_HOST: rabbitmq
+      APP_PAYLOAD_BASE_PATH: /shared/payloads
+      GRADLE_USER_HOME: /tmp/gradle
     depends_on:
       - db
       - redis
       - rabbitmq
 
-  # 6. AI (FastAPI)
   ai:
     build: ./ai
     container_name: team_ai
@@ -70,6 +66,7 @@ services:
       - "8000:8000"
     volumes:
       - ./ai:/app
+      - ./shared/payloads:/shared/payloads
     env_file:
       - ./ai/.env
     environment:
@@ -77,7 +74,13 @@ services:
       REDIS_HOST: redis
       QDRANT_HOST: qdrant
       QDRANT_PORT: 6333
-      MQ_HOST: rabbitmq  # MQ 연결 정보 추가
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: guest
+      RABBITMQ_PASS: guest
+      RABBITMQ_EXCHANGE: ai.analysis.exchange
+      RABBITMQ_QUEUE: ai.analysis.queue
+      RABBITMQ_ROUTING_KEY: ai.analysis
 
   # 7. 프론트엔드 (React)
   frontend:
@@ -90,4 +93,5 @@ services:
       - /app/node_modules
     stdin_open: true
     environment:
+      VITE_PROXY_TARGET: http://backend:8080
       REACT_APP_API_URL: http://localhost:8080

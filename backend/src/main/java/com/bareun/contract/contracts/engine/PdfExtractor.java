@@ -28,7 +28,7 @@ public class PdfExtractor {
 
 
     private static final Pattern PATTERN_ARTICLE = Pattern.compile("^\\s*제\\s*\\d+\\s*조(\\s*\\(.*\\))?\\s*$");
-    private static final Pattern PATTERN_PARA = Pattern.compile("^\\s*(\\d+\\.|\\d+\\)|[\\u2460-\\u2473])\\s*.*$");
+    private static final Pattern PATTERN_PARA = Pattern.compile("^\\s*([\\u2460-\\u2473])\\s*.*$");
     private static final Pattern PATTERN_PAGE_NO = Pattern.compile("^\\s*-?\\s*\\d+\\s*-\\s*$");
 
     public List<AnalysisData> process(File file, Contract contract) throws Exception {
@@ -64,7 +64,8 @@ public class PdfExtractor {
 
             if (hit != null) {
                 if (!visitedTables.contains(hit)) {
-                    hit.rows().forEach(r -> flow.add(new LineBox(hit.page(), hit.x(), hit.y(), hit.w(), 0, r)));
+                    String tableText = "__TABLE__\n[TABLE]\n" + String.join("\n", hit.rows()) + "\n[/TABLE]";
+                    flow.add(new LineBox(hit.page(), hit.x(), hit.y(), hit.w(), hit.h(), tableText));
                     visitedTables.add(hit);
                 }
                 // Skip text lines inside table region to avoid noise/duplication.
@@ -84,6 +85,11 @@ public class PdfExtractor {
 
         for (LineBox lb : flow) {
             String text = lb.text().trim();
+            boolean isTableLine = text.startsWith("__TABLE__");
+            if (isTableLine) {
+                text = text.substring("__TABLE__".length()).trim();
+                lb = new LineBox(lb.pageNo(), lb.x(), lb.y(), lb.w(), lb.h(), text);
+            }
             if (text.isEmpty() || isNoiseLine(text)) {
                 continue;
             }
@@ -97,7 +103,7 @@ public class PdfExtractor {
                 continue;
             }
 
-            if (PATTERN_PARA.matcher(text).find()) {
+            if (!isTableLine && PATTERN_PARA.matcher(text).find()) {
                 if (!buffer.isEmpty()) {
                     chunks.add(mapToEntity(currentArt, buffer, contract, order++));
                     buffer.clear();
@@ -130,6 +136,8 @@ public class PdfExtractor {
                 .filter(t -> !t.trim().isEmpty())
                 .filter(t -> !isNoiseLine(t))
                 .collect(Collectors.joining(" "));
+        // Normalize excessive whitespace to a single space.
+        rawContent = rawContent.replaceAll("\\s+", " ").trim();
         String maskedContent = maskingProcessor.mask(rawContent);
 
         return AnalysisData.builder()

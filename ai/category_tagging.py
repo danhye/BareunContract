@@ -310,7 +310,7 @@ def parse_contract_text(raw_text):
     for cid, title, content in matches:
         clean_content = re.sub(r"\"", "", content)
         clean_content = re.sub(r"\[PAGE.*?\]", "", clean_content)
-        clean_content = re.sub(r"\[TABLE.*?\]", "", clean_content)
+        clean_content = re.sub(r"\[TABLE\].*?\[/TABLE\]", "", clean_content, flags=re.DOTALL)
         clean_content = re.sub(r"\"", "", clean_content) 
         clean_content = clean_content.strip()
 
@@ -383,33 +383,33 @@ async def process_contract_and_tag(raw_text, api_key):
     total_count = len(full_data)
     
     if total_count == 0:
+        await client.close()
         return []
 
     # 2. 배치 처리
     BATCH_SIZE = 10
     print(f"🚀 [Category Tagging] 분석 시작 (총 {total_count}개)...")
 
-    for i in range(0, total_count, BATCH_SIZE):
-        batch_items = full_data[i : i + BATCH_SIZE]
-        batch_contents = [item['content'] for item in batch_items] # content -> paragraph
-        
-        # ★ await를 붙여서 GPT 응답이 올 때까지 확실히 기다림
-        categories_result = await get_categories_from_gpt(batch_contents, client)
+    try:
+        for i in range(0, total_count, BATCH_SIZE):
+            batch_items = full_data[i : i + BATCH_SIZE]
+            batch_contents = [item['content'] for item in batch_items]  # content -> paragraph
 
-        # 결과 합치기
-        if len(categories_result) == len(batch_items):
-            for idx, cats in enumerate(categories_result):
-                # 🔴 중요: 리스트(["interior"])를 문자열("interior")로 변환
-                # 만약 ["penalty", "termination"] 처럼 2개면 콤마로 이음
-                batch_items[idx]['categories'] = cats if cats else ["normal"]
-        else:
-            for item in batch_items: 
-                item['categories'] = ["normal"]
-            
-        # ★ 비동기 sleep (서버 전체 멈춤 방지)
-        await asyncio.sleep(0.5) 
+            categories_result = await get_categories_from_gpt(batch_contents, client)
+
+            if len(categories_result) == len(batch_items):
+                for idx, cats in enumerate(categories_result):
+                    batch_items[idx]['categories'] = cats if cats else ["normal"]
+            else:
+                for item in batch_items:
+                    item['categories'] = ["normal"]
+
+            await asyncio.sleep(0.5)
+    finally:
+        await client.close()
 
     print("✅ [Category Tagging] 모든 배치 분석 완료. 결과를 반환합니다.")
     
     # ★ 반복문이 완전히 끝난 후 최종 결과 반환
     return full_data
+

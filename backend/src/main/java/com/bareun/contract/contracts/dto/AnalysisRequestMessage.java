@@ -5,5 +5,6 @@ import java.util.UUID;
 public record AnalysisRequestMessage(
         UUID contractId,
         String filename,
-        String payloadPath
+        String payloadPath,
+        long sentAt
 ) {}
