@@ -8,6 +8,7 @@ import {
   Plus,
   Minus,
   RefreshCw,
+  CheckCircle,
 } from "lucide-react";
 import { cn } from "../lib/utils";
 import { useStore } from "../store/useStore";
@@ -202,7 +203,7 @@ const Result = () => {
             return (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
+                onClick={() => setActiveTab(tab.id as "report" | "pdf")}
                 className={cn(
                   "flex-1 py-2 text-sm font-bold flex items-center justify-center space-x-1.5 transition-all relative z-10 rounded-xl",
                   isActive
@@ -243,9 +244,15 @@ const Result = () => {
                 <div className="px-5 py-3.5 flex items-center justify-between relative bg-white">
                   <div className="flex items-center space-x-3">
                     <div className="relative">
-                      <div className="relative bg-red-50 p-2 rounded-full border border-red-100 z-10">
-                        <AlertTriangle className="w-5 h-5 text-red-500" />
-                      </div>
+                      {analysisResult?.results?.length === 0 ? (
+                        <div className="relative bg-green-50 p-2 rounded-full border border-green-100 z-10">
+                          <CheckCircle className="w-5 h-5 text-green-500" />
+                        </div>
+                      ) : (
+                        <div className="relative bg-red-50 p-2 rounded-full border border-red-100 z-10">
+                          <AlertTriangle className="w-5 h-5 text-red-500" />
+                        </div>
+                      )}
                       {/* Seamless Soft Pulse Echo - Limited to 6 cycles */}
                       <motion.div
                         animate={{
@@ -254,24 +261,33 @@ const Result = () => {
                         }}
                         transition={{
                           duration: 4,
-                          repeat: 5, // Total 6 times then stops
+                          repeat: 5,
                           ease: "easeInOut",
                         }}
-                        className="absolute inset-0 bg-red-400 rounded-full z-0"
+                        className={cn(
+                          "absolute inset-0 rounded-full z-0",
+                          analysisResult?.results?.length === 0 ? "bg-green-400" : "bg-red-400",
+                        )}
                       />
                     </div>
                     <div>
                       <h3 className="text-[15px] font-bold text-slate-800">
-                        위험 조항{" "}
-                        <span className="text-red-500">
-                          {analysisQuery.isLoading ||
-                          analysisResult?.status === "ANALYZING" ? (
-                            <span className="inline-block w-8 h-5 bg-slate-100 animate-pulse rounded align-middle mx-1" />
-                          ) : (
-                            `${analysisResult?.results.length || 0}건`
-                          )}
-                        </span>
-                        이 감지되었습니다
+                        {analysisResult?.results?.length === 0 ? (
+                          <>위험 조항이 발견되지 않았습니다!</>
+                        ) : (
+                          <>
+                            위험 조항{" "}
+                            <span className="text-red-500">
+                              {analysisQuery.isLoading ||
+                                analysisResult?.status === "ANALYZING" ? (
+                                <span className="inline-block w-8 h-5 bg-slate-100 animate-pulse rounded align-middle mx-1" />
+                              ) : (
+                                `${analysisResult?.results.length || 0}건`
+                              )}
+                            </span>
+                            이 감지되었습니다
+                          </>
+                        )}
                       </h3>
                       <p className="text-xs text-slate-400 font-medium">
                         {analysisResult?.status === "COMPLETED"
@@ -288,7 +304,7 @@ const Result = () => {
                 <div className="px-5 pt-6 space-y-6">
                   {/* Summary Bubbles - Staggered appearance */}
                   {analysisQuery.isLoading ||
-                  analysisResult?.status === "ANALYZING" ? (
+                    analysisResult?.status === "ANALYZING" ? (
                     <div className="bg-white p-5 rounded-[24px] rounded-tl-none border border-slate-200/60 shadow-sm relative">
                       <span className="flex items-center space-x-2 text-slate-400">
                         <RefreshCw className="w-4 h-4 animate-spin" />
@@ -377,11 +393,18 @@ const Result = () => {
                         className="bg-white p-5 rounded-[24px] rounded-tl-none border border-slate-200/60 shadow-sm relative"
                       >
                         <p className="text-[15px] text-slate-700 leading-relaxed font-medium">
-                          중요한 위험 조항{" "}
-                          <span className="font-bold text-red-600">
-                            {analysisResult?.results?.length || 0}건
-                          </span>
-                          이 발견되었습니다. 아래 내용을 확인해 보세요.
+                          {analysisResult?.results?.length === 0 ? (
+                            <span className="font-bold text-green-600">독소 조항이 단 한 건도 발견되지 않았습니다.</span>
+                          ) : (
+                            <>
+                              중요한 위험 조항{" "}
+                              <span className="font-bold text-red-600">
+                                {analysisResult?.results?.length || 0}건
+                              </span>
+                              이 발견되었습니다.
+                            </>
+                          )}
+                          {analysisResult?.results?.length === 0 ? " 축하드려요! 매우 공정하고 안전한 계약서입니다." : " 아래 내용을 확인해 보세요."}
                         </p>
                         {/* SVG Tail */}
                         <div className="absolute top-[-1px] left-[-11px] w-[12px] h-[12px] pointer-events-none">
@@ -415,8 +438,29 @@ const Result = () => {
                     }
                     className="space-y-6"
                   >
-                    {(analysisResult?.results || []).map(
-                      (risk: AnalysisResultItem) => (
+                    {analysisResult?.results?.length === 0 ? (
+                      <motion.div
+                        variants={itemVariants}
+                        className="bg-white border-[4px] border-green-300 rounded-[28px] p-8 shadow-lg shadow-green-100/50 flex flex-col items-center text-center space-y-4"
+                      >
+                        <div className="bg-green-50 p-4 rounded-full">
+                          <CheckCircle className="w-12 h-12 text-green-500" />
+                        </div>
+                        <div className="space-y-1">
+                          <h4 className="text-xl font-black text-slate-800">안심하고 진행하세요!</h4>
+                          <p className="text-sm text-slate-500 font-medium leading-relaxed">
+                            본 가맹계약서에는 가맹점주에게 불리하게<br />
+                            작용할 수 있는 불공정 독소조항이 감지되지 않았습니다.
+                          </p>
+                        </div>
+                        <div className="w-full h-px bg-slate-100 my-2" />
+                        <p className="text-xs text-slate-400">
+                          * 면책 공고: 본 분석은 AI 기술을 활용한 참고용 자료이며,<br />
+                          반드시 법률 전문가의 최종 검토를 권장합니다.
+                        </p>
+                      </motion.div>
+                    ) : (
+                      (analysisResult?.results || []).map((risk: AnalysisResultItem) => (
                         <motion.div
                           key={risk.cid}
                           variants={itemVariants}
@@ -425,8 +469,7 @@ const Result = () => {
                           <div className="flex items-center space-x-2 text-amber-600 font-black tracking-tight cursor-default">
                             <AlertTriangle className="w-6 h-6 fill-amber-100" />
                             <span className="text-lg">
-                              {risk.tagName}{" "}
-                              <span className="text-gray">감지됨</span>
+                              {risk.tagName} <span className="text-gray">감지됨</span>
                             </span>
                             <ChevronRight className="w-5 h-5 ml-auto text-amber-400" />
                           </div>
@@ -445,7 +488,7 @@ const Result = () => {
                             <span>상세 분석 보기</span>
                           </button>
                         </motion.div>
-                      ),
+                      ))
                     )}
                   </motion.div>
                 </div>
@@ -461,26 +504,12 @@ const Result = () => {
               className="absolute inset-0 bg-slate-100 flex flex-col"
               ref={pdfContainerRef}
             >
-              {/* Highlight Download Header */}
-              <div className="px-6 py-4 bg-white border-b border-slate-100 flex items-center justify-between flex-none sticky top-0 z-10 shadow-sm">
-                <div className="flex items-center space-x-2">
-                  <FileText className="w-5 h-5 text-blue-600" />
-                  <span className="text-sm font-bold text-slate-700">
-                    주의해서 보실 곳을 표시했어요.
-                  </span>
-                </div>
-                <button
-                  onClick={downloadHighlightedPDF}
-                  disabled={!highlightedFile || isDownloadingHighlight}
-                  className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center space-x-2 transition-all active:scale-[0.98] disabled:opacity-50 shadow-md shadow-blue-100"
-                >
-                  {isDownloadingHighlight ? (
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Download className="w-3.5 h-3.5" />
-                  )}
-                  <span>PDF 다운로드</span>
-                </button>
+              {/* Info Header (Simplified) */}
+              <div className="px-6 py-3 bg-white border-b border-slate-100 flex items-center space-x-2 flex-none sticky top-0 z-10">
+                <FileText className="w-4 h-4 text-blue-600" />
+                <span className="text-xs font-bold text-slate-500">
+                  주의해서 보실 곳을 문서에 표시해 두었어요.
+                </span>
               </div>
               <div className="w-full h-full overflow-auto pt-4 pb-32">
                 {isFetchingHighlight ? (
@@ -494,7 +523,7 @@ const Result = () => {
                 ) : highlightedFile || file ? (
                   <div
                     className={cn(
-                      "flex flex-col min-w-full w-fit",
+                      "flex flex-col min-w-full min-h-full w-fit justify-center",
                       pdfScale <= 1 && "items-center",
                     )}
                   >
@@ -566,7 +595,6 @@ const Result = () => {
       </div>
 
       {/* Slide-up Modal (Original Clause Detail) */}
-      {/* Slide-up Modal (Original Clause Detail) */}
       <RiskDetailDrawer
         isOpen={!!selectedLegalClause}
         onClose={() => setSelectedLegalClause(null)}
@@ -576,20 +604,29 @@ const Result = () => {
       {/* Persistent Floating Download Button */}
       <div className="absolute bottom-0 left-0 right-0 px-6 pt-4 pb-4 bg-gradient-to-t from-slate-50 via-slate-50 to-transparent pointer-events-none">
         <button
-          onClick={downloadPDF}
-          disabled={isDownloading}
+          onClick={activeTab === "report" ? downloadPDF : downloadHighlightedPDF}
+          disabled={activeTab === "report" ? isDownloading : isDownloadingHighlight || !highlightedFile}
           className={cn(
-            "w-full bg-[#1e293b] text-white h-14 rounded-full font-black shadow-2xl flex items-center justify-center space-x-3 hover:bg-slate-800 transition-all active:scale-[0.98] pointer-events-auto ring-4 ring-white/30",
-            isDownloading && "opacity-75 cursor-not-allowed",
+            "w-full text-white h-14 rounded-full font-black shadow-2xl flex items-center justify-center space-x-3 transition-all active:scale-[0.98] pointer-events-auto ring-4 ring-white/30",
+            activeTab === "report"
+              ? "bg-[#1e293b] hover:bg-slate-800"
+              : "bg-blue-600 hover:bg-blue-700",
+            (isDownloading || isDownloadingHighlight) && "opacity-75 cursor-not-allowed",
           )}
         >
-          {isDownloading ? (
+          {isDownloading || isDownloadingHighlight ? (
             <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
           ) : (
             <Download className="w-5 h-5" />
           )}
           <span>
-            {isDownloading ? "보고서 생성 중..." : "보고서 PDF 다운로드"}
+            {activeTab === "report"
+              ? isDownloading
+                ? "보고서 생성 중..."
+                : "분석 리포트 PDF 다운로드"
+              : isDownloadingHighlight
+                ? "계약서 생성 중..."
+                : "하이라이트 계약서 다운로드"}
           </span>
         </button>
       </div>

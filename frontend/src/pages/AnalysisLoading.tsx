@@ -8,15 +8,25 @@ import {
   CheckCircle2,
   Scan,
   BrainCircuit,
+  Hammer,
+  MapPin,
+  AlertTriangle,
+  Shield,
+  Megaphone,
+  Info,
+  PenTool,
+  Loader2,
 } from "lucide-react";
 import { useStore } from "../store/useStore";
+import { useModalStore } from "../store/useModalStore";
 import { useContractQueries } from "../hooks/useContractQueries";
 import AnalysisError from "../components/AnalysisError";
-import { TIPS, LOADING_STEPS } from "../constants/analysis";
+import { TIPS, LOADING_STEPS, FINAL_LOOPS } from "../constants/analysis";
 
 const AnalysisLoading = () => {
   const navigate = useNavigate();
   const { setIsAnalyzing, contractId, accessToken } = useStore();
+  const { isOpen: isGlobalModalOpen, showTip } = useModalStore();
 
   const { analysisQuery } = useContractQueries(contractId, accessToken);
   const analysisStatus = analysisQuery.data?.status;
@@ -25,16 +35,20 @@ const AnalysisLoading = () => {
 
   const [currentTipIndex, setCurrentTipIndex] = useState(0);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  const [currentLoopIndex, setCurrentLoopIndex] = useState(0);
+  const [isChecked, setIsChecked] = useState(false);
 
   useEffect(() => {
     setIsAnalyzing(true);
 
-    // 팁 롤링 인터벌 (4초마다 변경)
+    // 팁 롤링 인터벌 (6초마다 변경, 모달이 닫혀있을 때만)
     const tipInterval = setInterval(() => {
-      setCurrentTipIndex((prev) => (prev + 1) % TIPS.length);
-    }, 4000);
+      if (!isGlobalModalOpen) {
+        setCurrentTipIndex((prev) => (prev + 1) % TIPS.length);
+      }
+    }, 6000);
 
-    // 로딩 단계 텍스트 변경 (3초마다)
+    // 로딩 단계 텍스트 변경
     const stepInterval = setInterval(() => {
       setCurrentStepIndex((prev) => {
         if (prev < LOADING_STEPS.length - 1) {
@@ -48,17 +62,97 @@ const AnalysisLoading = () => {
       clearInterval(tipInterval);
       clearInterval(stepInterval);
     };
-  }, [setIsAnalyzing]);
+  }, [setIsAnalyzing, isGlobalModalOpen]);
+
+  // 1. 체크 표시 로직 (순차적 처리)
+  useEffect(() => {
+    if (currentStepIndex !== 4) return;
+
+    if (currentLoopIndex === FINAL_LOOPS.length - 1) {
+      // 마지막 항목: 실제 분석이 완료될 때까지 로딩
+      setIsChecked(isCompleted);
+    } else {
+      // 일반 항목: 2초 로딩 후 체크
+      setIsChecked(false);
+      const timer = setTimeout(() => {
+        setIsChecked(true);
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [currentLoopIndex, currentStepIndex, isCompleted]);
+
+  // 2. 다음 항목으로 넘어가는 로직 (체크 완료 후 1.5초 대기)
+  useEffect(() => {
+    if (currentStepIndex !== 4) return;
+
+    if (isChecked && currentLoopIndex < FINAL_LOOPS.length - 1) {
+      const timer = setTimeout(() => {
+        setIsChecked(false);
+        setCurrentLoopIndex((prev) => prev + 1);
+      }, 1500);
+      return () => clearTimeout(timer);
+    }
+  }, [isChecked, currentLoopIndex, currentStepIndex]);
 
   useEffect(() => {
-    if (isCompleted) {
-      // 분석 완료 시 잠시 대기 후 이동 (애니메이션 여유)
+    // 분석 완료되었고, 모달이 닫혀있을 때만 이동
+    if (isCompleted && !isGlobalModalOpen) {
       const timer = setTimeout(() => {
         navigate("/result");
       }, 1500);
       return () => clearTimeout(timer);
     }
-  }, [isCompleted, navigate]);
+  }, [isCompleted, isGlobalModalOpen, navigate]);
+
+  const renderTipIcon = (iconName: string, className: string) => {
+    switch (iconName) {
+      case "Hammer":
+        return <Hammer className={className} />;
+      case "MapPin":
+        return <MapPin className={className} />;
+      case "AlertTriangle":
+        return <AlertTriangle className={className} />;
+      case "Shield":
+        return <Shield className={className} />;
+      case "Megaphone":
+        return <Megaphone className={className} />;
+      case "Info":
+        return <Info className={className} />;
+      default:
+        return <Lightbulb className={className} />;
+    }
+  };
+
+  const getColorClass = (color: string) => {
+    switch (color) {
+      case "rose":
+        return "bg-rose-50 text-rose-600 border-rose-100";
+      case "blue":
+        return "bg-blue-50 text-blue-600 border-blue-100";
+      case "amber":
+        return "bg-amber-50 text-amber-600 border-amber-100";
+      case "emerald":
+        return "bg-emerald-50 text-emerald-600 border-emerald-100";
+      case "indigo":
+        return "bg-indigo-50 text-indigo-600 border-indigo-100";
+      case "slate":
+        return "bg-slate-50 text-slate-600 border-slate-100";
+      default:
+        return "bg-blue-50 text-blue-600 border-blue-100";
+    }
+  };
+
+  const handleTipClick = () => {
+    const tip = TIPS[currentTipIndex];
+    showTip({
+      title: tip.title,
+      message: tip.detailContent,
+      icon: tip.icon,
+      color: tip.color,
+      lawClause: tip.lawClause,
+      isCompleted,
+    });
+  };
 
   const renderStepIcon = () => {
     switch (currentStepIndex) {
@@ -151,7 +245,7 @@ const AnalysisLoading = () => {
             </div>
           </motion.div>
         );
-      default: // 마무리 (FileText + Bounce)
+      case 3: // 분석 마무리 (FileText + Bounce)
         return (
           <motion.div
             key="step4"
@@ -184,6 +278,37 @@ const AnalysisLoading = () => {
             </div>
           </motion.div>
         );
+      default: // 보고서 작성 중 (PenTool + Checklist Phase)
+        return (
+          <motion.div
+            key="step5"
+            initial={{ opacity: 0, scale: 0.8, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.9 }}
+            className="absolute z-20 flex items-center justify-center"
+          >
+            <div className="relative">
+              <PenTool
+                className="w-20 h-20 text-emerald-600 drop-shadow-2xl"
+                strokeWidth={2}
+              />
+              <motion.div
+                animate={{
+                  rotate: [-5, 5, -5],
+                  x: [-2, 2, -2],
+                }}
+                transition={{
+                  duration: 2,
+                  repeat: Infinity,
+                  ease: "easeInOut",
+                }}
+                className="absolute -right-2 -bottom-2 bg-white rounded-full p-1 shadow-md"
+              >
+                <div className="w-3 h-3 bg-emerald-400 rounded-full animate-pulse" />
+              </motion.div>
+            </div>
+          </motion.div>
+        );
     }
   };
 
@@ -200,7 +325,7 @@ const AnalysisLoading = () => {
           <AnalysisError onHome={() => navigate("/")} />
         ) : (
           /* Normal Loading / Completed State */
-          <div className="flex-1 w-full flex flex-col items-center justify-center space-y-6">
+          <div className="flex-1 w-full flex flex-col items-center justify-center space-y-2">
             {/* 1. Main Animation Area */}
             <div className="relative w-40 h-40 flex items-center justify-center">
               <AnimatePresence mode="wait">
@@ -247,85 +372,215 @@ const AnalysisLoading = () => {
               </AnimatePresence>
             </div>
 
-            {/* 2. Main Status Text */}
-            <div className="text-center space-y-2 h-20">
-              <AnimatePresence mode="wait">
-                {analysisStatus === "COMPLETED" ? (
-                  <motion.div
-                    key="completed"
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
-                  >
-                    <h2 className="text-2xl font-bold text-green-600 tracking-tight">
-                      분석이 완료되었습니다!
-                    </h2>
-                    <p className="text-sm text-slate-500 font-medium">
-                      잠시 후 결과 화면으로 이동합니다...
-                    </p>
-                  </motion.div>
-                ) : (
-                  <motion.div
-                    key={currentStepIndex}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
-                    transition={{ duration: 0.3 }}
-                  >
-                    <h2 className="text-2xl font-bold text-slate-800 tracking-tight">
-                      {LOADING_STEPS[currentStepIndex]}
-                    </h2>
-                    <p className="text-sm text-slate-500 font-medium animate-pulse">
-                      AI 변호사가 꼼꼼하게 살펴보고 있어요
-                    </p>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+            {/* 2 & 3. Status Group (Status Text + Checklist) */}
+            <div className="flex flex-col items-center w-full space-y-1">
+              {/* 2. Main Status Text */}
+              <div className="text-center h-auto mb-5">
+                <AnimatePresence mode="wait">
+                  {analysisStatus === "COMPLETED" ? (
+                    <motion.div
+                      key="completed"
+                      initial={{ opacity: 0, y: 5 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -5 }}
+                    >
+                      <h2 className="text-2xl font-bold text-green-600 tracking-tight">
+                        분석이 완료되었습니다!
+                      </h2>
+                      <p className="text-sm text-slate-500 font-medium">
+                        잠시 후 결과 화면으로 이동합니다...
+                      </p>
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key={currentStepIndex}
+                      initial={{ opacity: 0, y: 5 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -5 }}
+                      transition={{ duration: 0.3 }}
+                      className="space-y-1"
+                    >
+                      <h2 className="text-2xl font-bold text-slate-800 tracking-tight leading-tight">
+                        {LOADING_STEPS[currentStepIndex]}
+                      </h2>
+                      <p className="text-[11px] text-slate-500 font-medium animate-pulse">
+                        AI 변호사가 꼼꼼하게 살펴보고 있어요
+                      </p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* 3. Final Loop Rolling Checklist (Only for Step 4) */}
+              {currentStepIndex === 4 && (
+                <div className="relative w-full flex flex-col items-center justify-start h-auto overflow-visible space-y-2 mt-10">
+                  {/* Past Item (Only 1, Grayed out) */}
+                  <div className="h-5 flex items-center justify-center">
+                    <AnimatePresence mode="popLayout">
+                      {currentLoopIndex > 0 && (
+                        <motion.div
+                          key={`past-${currentLoopIndex - 1}`}
+                          initial={{ opacity: 0, y: 3 }}
+                          animate={{ opacity: 0.3, y: 0 }}
+                          exit={{ opacity: 0, y: -3 }}
+                          className="flex items-center space-x-2 grayscale scale-90"
+                        >
+                          <CheckCircle2 className="w-3 h-3 text-green-500" />
+                          <span className="text-[10px] font-semibold text-slate-400 line-through tracking-tight">
+                            {FINAL_LOOPS[currentLoopIndex - 1]}
+                          </span>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
+                  {/* Current Item */}
+                  <div className="relative w-full flex justify-center h-8">
+                    <AnimatePresence mode="popLayout" initial={false}>
+                      <motion.div
+                        key={currentLoopIndex}
+                        initial={{ y: 10, opacity: 0, scale: 0.99 }}
+                        animate={{ y: 0, opacity: 1, scale: 1 }}
+                        exit={{ y: -10, opacity: 0, scale: 0.99 }}
+                        transition={{ duration: 0.5, ease: "backOut" }}
+                        className="flex items-center space-x-2.5 bg-white border border-slate-200 px-3.5 py-2 rounded-xl shadow-lg shadow-slate-100 absolute top-0 z-20"
+                      >
+                        <div className="relative w-4 h-4 flex items-center justify-center">
+                          <AnimatePresence mode="wait">
+                            {isChecked ? (
+                              <motion.div
+                                key="checked"
+                                initial={{ scale: 0 }}
+                                animate={{ scale: 1 }}
+                                transition={{
+                                  type: "spring",
+                                  stiffness: 300,
+                                  damping: 20,
+                                }}
+                              >
+                                <CheckCircle2 className="w-4 h-4 text-green-500 fill-green-50" />
+                              </motion.div>
+                            ) : (
+                              <motion.div
+                                key="loading"
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                exit={{ opacity: 0 }}
+                              >
+                                <motion.div
+                                  animate={{ rotate: 360 }}
+                                  transition={{
+                                    duration: 1,
+                                    repeat: Infinity,
+                                    ease: "linear",
+                                  }}
+                                >
+                                  <Loader2 className="w-4 h-4 text-blue-500" />
+                                </motion.div>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </div>
+                        <span
+                          className={`text-[13px] font-semibold transition-colors duration-300 whitespace-pre-line text-left leading-tight ${isChecked ? "text-slate-800" : "text-slate-600"}`}
+                        >
+                          {FINAL_LOOPS[currentLoopIndex]}
+                        </span>
+                      </motion.div>
+                    </AnimatePresence>
+                  </div>
+
+                  {/* Next Item Hint (Grayed out) */}
+                  <div className="h-5 flex items-center justify-center">
+                    <AnimatePresence mode="popLayout">
+                      {currentLoopIndex < FINAL_LOOPS.length - 1 && (
+                        <motion.div
+                          key={`next-${currentLoopIndex + 1}`}
+                          initial={{ opacity: 0, y: 3 }}
+                          animate={{ opacity: 0.3, y: 0 }}
+                          exit={{ opacity: 0, y: -3 }}
+                          className="flex items-center space-x-2 grayscale scale-90"
+                        >
+                          <div className="w-3 h-3 rounded-full border-2 border-slate-300 border-dashed" />
+                          <span className="text-[10px] font-semibold text-slate-400 tracking-tight">
+                            {FINAL_LOOPS[currentLoopIndex + 1]}
+                          </span>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}
 
-        {/* 3. Rotating Legal Tips (Bottom aligned) */}
-        <div className="w-11/12 pb-8">
-          <div className="flex items-center space-x-2 mb-3 px-1">
-            <Lightbulb className="w-4 h-4 text-amber-500" />
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              가맹점주를 위한 한 줄 법률 팁
-            </span>
-          </div>
-
-          <div className="relative h-28 bg-white/60 backdrop-blur-md border border-slate-200/60 rounded-2xl shadow-sm overflow-hidden p-5">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={currentTipIndex}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.4 }}
-                className="absolute inset-0 p-5 flex flex-col justify-center"
-              >
-                <span className="inline-block text-xs font-bold text-blue-600 mb-1">
-                  {TIPS[currentTipIndex].title}
-                </span>
-                <p className="text-sm text-slate-700 font-medium leading-relaxed">
-                  {TIPS[currentTipIndex].content}
-                </p>
-              </motion.div>
-            </AnimatePresence>
-
-            {/* Progress Indicators for Tips */}
-            <div className="absolute bottom-3 right-4 flex space-x-1.5">
+        {/* 3. Rotating Legal Tips (Improved UI) */}
+        <div className="w-full max-w-sm pb-6">
+          <div className="flex items-center justify-between mb-3 px-1">
+            <div className="flex items-center space-x-2">
+              <div className="bg-amber-100 p-1 rounded-lg">
+                <Lightbulb className="w-4 h-4 text-amber-600" />
+              </div>
+              <span className="text-xs font-black text-slate-800 uppercase tracking-widest">
+                한 줄 법률 팁
+              </span>
+            </div>
+            <div className="flex space-x-1">
               {TIPS.map((_, idx) => (
                 <div
                   key={idx}
-                  className={`h-1 rounded-full transition-all duration-300 ${
+                  onClick={() => setCurrentTipIndex(idx)}
+                  className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer hover:bg-slate-400 ${
                     idx === currentTipIndex
-                      ? "w-4 bg-blue-500"
-                      : "w-1 bg-slate-300"
+                      ? "w-4 bg-slate-800"
+                      : "w-1.5 bg-slate-300"
                   }`}
                 />
               ))}
             </div>
+          </div>
+
+          <div
+            onClick={handleTipClick}
+            className="relative h-44 bg-white border-2 border-slate-100 rounded-[2rem] shadow-xl shadow-slate-200/50 overflow-hidden group cursor-pointer active:scale-[0.98] transition-all hover:border-blue-200"
+          >
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={currentTipIndex}
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                className="absolute inset-0 p-6 flex flex-col justify-center"
+              >
+                <div className="flex items-start space-x-4">
+                  <div
+                    className={`p-3 rounded-2xl border ${getColorClass(TIPS[currentTipIndex].color)}`}
+                  >
+                    {renderTipIcon(TIPS[currentTipIndex].icon, "w-6 h-6")}
+                  </div>
+                  <div className="flex-1 pt-0.5">
+                    <h4 className="text-lg font-bold text-slate-900 mb-2 break-keep">
+                      {TIPS[currentTipIndex].title}
+                    </h4>
+                    <p className="text-sm text-slate-600 font-medium leading-relaxed break-keep whitespace-pre-line">
+                      {TIPS[currentTipIndex].content}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="absolute top-5 right-7 flex items-center space-x-1.5 bg-slate-50 px-2.5 py-1.5 rounded-full border border-slate-100 shadow-sm transition-transform active:scale-90">
+                  <span className="text-[10px] font-black text-slate-500 tracking-tighter">
+                    클릭하여 자세히 보기
+                  </span>
+                  <div className="relative w-1.5 h-1.5">
+                    <div className="absolute inset-0 rounded-full bg-blue-500 animate-ping opacity-75" />
+                    <div className="relative rounded-full w-1.5 h-1.5 bg-blue-600" />
+                  </div>
+                </div>
+              </motion.div>
+            </AnimatePresence>
           </div>
         </div>
       </div>

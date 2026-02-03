@@ -7,7 +7,7 @@ export const useContractQueries = (
   accessToken: string | null,
 ) => {
   const [pollingCount, setPollingCount] = useState(0);
-  const MAX_POLLING = 20;
+  const MAX_POLLING = 30;
 
   // 1. 분석 결과 리포트 가져오기 및 폴링
   const analysisQuery = useQuery({
