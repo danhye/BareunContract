@@ -88,9 +88,7 @@ const GlobalModal = () => {
             {options.type === "tip" ? (
               /* Legal Tip Modal Style */
               <div className="p-8 flex flex-col items-center text-center space-y-4">
-                <div
-                  className={`p-4 rounded-3xl border-2 ${getColorClass(options.color)}`}
-                >
+                <div className={`p-4 rounded-3xl border-2 ${getColorClass(options.color)}`}>
                   {renderTipIcon(options.icon, "w-10 h-10")}
                 </div>
 
@@ -98,9 +96,7 @@ const GlobalModal = () => {
                   <span className="text-xs font-black text-blue-600 uppercase tracking-widest">
                     Legal Research
                   </span>
-                  <h3 className="text-2xl font-black text-slate-900">
-                    {options.title}
-                  </h3>
+                  <h3 className="text-2xl font-black text-slate-900">{options.title}</h3>
                 </div>
 
                 <div className="w-full bg-slate-50 rounded-2xl p-4 text-left border border-slate-100">
@@ -144,9 +140,7 @@ const GlobalModal = () => {
                   </div>
 
                   {options.title && (
-                    <h3 className="text-xl font-bold text-slate-800 mb-2">
-                      {options.title}
-                    </h3>
+                    <h3 className="text-xl font-bold text-slate-800 mb-2">{options.title}</h3>
                   )}
 
                   <p className="text-slate-600 leading-relaxed whitespace-pre-wrap">

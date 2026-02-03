@@ -5,6 +5,7 @@ import Home from "./pages/Home";
 import Result from "./pages/Result";
 import Preview from "./pages/Preview";
 import AnalysisLoading from "./pages/AnalysisLoading";
+import AnalysisComplete from "./pages/AnalysisComplete";
 import NotFound from "./pages/NotFound";
 
 import GlobalModal from "./components/common/GlobalModal";
@@ -33,6 +34,7 @@ function App() {
             <Route path="result" element={<Result />} />
             <Route path="preview" element={<Preview />} />
             <Route path="analysis-loading" element={<AnalysisLoading />} />
+            <Route path="complete" element={<AnalysisComplete />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>

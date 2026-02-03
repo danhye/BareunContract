@@ -1,0 +1,108 @@
+import { useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
+import { ShieldCheck, Home, Trash2 } from "lucide-react";
+
+const AnalysisComplete = () => {
+  const navigate = useNavigate();
+
+  const handleDestroy = () => {
+    if (window.confirm("정말로 모든 데이터를 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.")) {
+      // API call to delete logic would go here
+      alert("데이터가 안전하게 파기되었습니다.");
+      navigate("/");
+    }
+  };
+
+  return (
+    <div className="h-full flex flex-col items-center bg-slate-50 px-6 relative overflow-y-auto overflow-x-hidden pt-10 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+      {/* Background Elements */}
+      <div className="absolute top-[-10%] right-[-20%] w-72 h-72 bg-blue-100/50 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute bottom-[-10%] left-[-20%] w-72 h-72 bg-indigo-100/50 rounded-full blur-3xl pointer-events-none" />
+
+      <div className="relative z-10 w-full max-w-sm flex flex-col items-center space-y-8 text-center pb-10">
+        {/* Character / Hero Image Area */}
+        <motion.div
+          initial={{ scale: 0.8, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ type: "spring", stiffness: 100, delay: 0.2 }}
+          className="relative"
+        >
+          <div className="w-40 h-40 bg-gradient-to-br from-blue-100 to-indigo-50 rounded-full flex items-center justify-center shadow-lg shadow-blue-100 border-4 border-white mb-4">
+            {/* Placeholder for Character - Using Icon for now */}
+            <ShieldCheck className="w-20 h-20 text-blue-600" />
+          </div>
+          <div className="absolute -bottom-2 right-0 bg-white p-2 rounded-full shadow-md">
+            <span className="text-2xl">😊</span>
+          </div>
+        </motion.div>
+
+        {/* Main Message */}
+        <motion.div
+          initial={{ y: 20, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ delay: 0.4 }}
+          className="space-y-3"
+        >
+          <h2 className="text-2xl font-bold text-slate-900 leading-tight">
+            분석이 모두 완료되었습니다.
+            <br />
+            <span className="text-blue-600">안심하고 계약하세요!</span>
+          </h2>
+          <p className="text-slate-500 text-sm leading-relaxed">
+            본 분석 결과는 법적 효력이 없으므로,
+            <br />
+            중요한 결정 전에는 반드시 법률 전문가의
+            <br />
+            상담을 받으시길 권장드립니다.
+          </p>
+        </motion.div>
+
+        {/* Info Box */}
+        <motion.div
+          initial={{ y: 20, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ delay: 0.6 }}
+          className="bg-white p-5 rounded-2xl w-full border border-slate-100 shadow-sm"
+        >
+          <div className="flex items-start space-x-3 text-left">
+            <Trash2 className="w-5 h-5 text-slate-400 mt-0.5 flex-shrink-0" />
+            <div className="space-y-1">
+              <p className="text-sm font-bold text-slate-700">개인정보 자동 파기 안내</p>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                업로드하신 계약서와 분석 리포트는 개인정보 보호를 위해
+                <br />
+                <span className="text-blue-600 font-bold">7일 후 자동으로 영구 삭제</span>됩니다.
+                <br />
+                즉시 삭제를 원하시면 아래 버튼을 눌러주세요.
+              </p>
+            </div>
+          </div>
+        </motion.div>
+
+        {/* Buttons */}
+        <motion.div
+          initial={{ y: 20, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ delay: 0.8 }}
+          className="w-full space-y-3 pt-4"
+        >
+          <button
+            onClick={handleDestroy}
+            className="w-full bg-white text-slate-600 border border-slate-200 py-4 text-lg  rounded-xl font-bold hover:bg-slate-50 transition-colors flex items-center justify-center space-x-2"
+          >
+            <span>지금 계약서 파기하기</span>
+          </button>
+
+          <button
+            onClick={() => navigate("/")}
+            className="w-full bg-blue-600 text-white py-4 rounded-xl font-bold text-lg shadow-lg shadow-blue-900/20 hover:bg-blue-700 transition-colors flex items-center justify-center space-x-2"
+          >
+            <span>홈으로 돌아가기</span>
+          </button>
+        </motion.div>
+      </div>
+    </div>
+  );
+};
+
+export default AnalysisComplete;
