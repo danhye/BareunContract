@@ -1,6 +1,8 @@
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import Header from "../components/common/Header";
 import { motion, AnimatePresence } from "framer-motion";
+import StepIndicator from "../components/common/StepIndicator";
+import RiskDetailDrawer from "../components/RiskDetailDrawer";
 
 const MobileLayout = () => {
   const navigate = useNavigate();
@@ -9,12 +11,36 @@ const MobileLayout = () => {
   const isResult = location.pathname === "/result";
   const isAnalysisLoading = location.pathname === "/analysis-loading";
 
+  // Step Calculation
+  const getStepInfo = () => {
+    switch (location.pathname) {
+      case "/":
+        return 1;
+      case "/preview":
+        return 2;
+      case "/analysis-loading":
+        return 3;
+      case "/result":
+        return 4;
+      case "/complete":
+        return 5;
+      default:
+        return 0;
+    }
+  };
+
+  const currentStep = getStepInfo();
+
   const getTitle = () => {
     switch (location.pathname) {
       case "/result":
         return "AI 분석 리포트";
       case "/preview":
         return "계약서 미리보기";
+      case "/complete":
+        return "분석 완료";
+      case "/analysis-loading":
+        return "계약서 분석 중";
       default:
         return "";
     }
@@ -25,14 +51,23 @@ const MobileLayout = () => {
     <div className="h-screen w-screen overflow-hidden bg-gray-100 flex items-center justify-center">
       {/* Mobile Frame: Fixed size or full height, overflow handled inside */}
       <div className="w-full h-full max-w-md bg-slate-50 flex flex-col shadow-2xl relative overflow-hidden">
-        {/* Header - Hidden only on loading page if needed, but keeping for consistency */}
-        {!isAnalysisLoading && (
+        {/* Header - Shown on all pages except complete, logic adjusted for buttons */}
+        {location.pathname !== "/complete" && (
           <Header
             isHomeHeader={isHome}
             title={getTitle()}
-            showBackButton={!isHome && !isResult}
-            showHomeButton={!isHome}
+            showBackButton={!isHome && !isResult && !isAnalysisLoading}
+            showHomeButton={!isHome && !isAnalysisLoading}
             onBack={() => navigate(-1)}
+          />
+        )}
+
+        {/* Step Indicator - Show only if step is valid and NOT on preview page */}
+        {currentStep > 0 && location.pathname !== "/preview" && (
+          <StepIndicator
+            currentStep={currentStep}
+            totalSteps={5}
+            labels={["등록", "확인", "분석", "결과", "완료"]}
           />
         )}
 
@@ -54,6 +89,9 @@ const MobileLayout = () => {
             </motion.div>
           </AnimatePresence>
         </main>
+
+        {/* Global UI Elements within Mobile Frame */}
+        <RiskDetailDrawer />
       </div>
     </div>
   );

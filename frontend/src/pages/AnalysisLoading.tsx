@@ -558,7 +558,7 @@ const AnalysisLoading = () => {
         )}
 
         {/* 3. Notification Permission Guide & Background Guide (Step 1 Addition) */}
-        {!isCompleted && !isError && (
+        {!isCompleted && !isError && Notification.permission !== "granted" && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -570,24 +570,18 @@ const AnalysisLoading = () => {
               </div>
               <div className="flex-1">
                 <p className="text-xs font-bold text-slate-800 leading-snug">
-                  {Notification.permission === "granted"
-                    ? "알림이 활성화되었습니다!"
-                    : "알림을 허용하고 분석 결과를 받아보세요"}
+                  알림을 허용하고 분석 결과를 받아보세요
                 </p>
                 <p className="text-[10px] text-slate-500 font-medium mt-0.5">
-                  {Notification.permission === "granted"
-                    ? "분석이 끝나면 시스템 알림으로 알려드려요."
-                    : "브라우저 상단 알림 허용을 클릭해 주세요."}
+                  브라우저 상단 알림 허용을 클릭해 주세요.
                 </p>
               </div>
-              {Notification.permission !== "granted" && (
-                <button
-                  onClick={() => Notification.requestPermission()}
-                  className="px-3 py-1.5 bg-blue-600 text-white text-[10px] font-bold rounded-lg shadow-sm hover:bg-blue-700 transition-colors"
-                >
-                  권한 요청
-                </button>
-              )}
+              <button
+                onClick={() => Notification.requestPermission()}
+                className="px-3 py-1.5 bg-blue-600 text-white text-[10px] font-bold rounded-lg shadow-sm hover:bg-blue-700 transition-colors"
+              >
+                권한 요청
+              </button>
             </div>
           </motion.div>
         )}

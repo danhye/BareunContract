@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
   FileText,
@@ -12,13 +13,14 @@ import {
 } from "lucide-react";
 import { cn } from "../lib/utils";
 import { useStore } from "../store/useStore";
+import { useModalStore } from "../store/useModalStore";
 import { downloadHighlightedReport, downloadReport } from "../api/contracts";
 import { useContractQueries } from "../hooks/useContractQueries";
 import { useApiError } from "../hooks/useApiError";
 import type { AnalysisResultItem } from "../types/api";
 import { Document, Page, pdfjs } from "react-pdf";
 import { motion, AnimatePresence } from "framer-motion";
-import RiskDetailDrawer from "../components/RiskDetailDrawer";
+import { useDrawerStore } from "../store/useDrawerStore";
 
 // Set worker correctly for Vite
 pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
@@ -72,13 +74,21 @@ const itemVariants = {
 } as const;
 
 const Result = () => {
-  const { file, hasTypedSummary, setHasTypedSummary, contractId, accessToken } =
-    useStore();
+  const navigate = useNavigate();
+  const { showConfirm } = useModalStore();
+  const { file, hasTypedSummary, setHasTypedSummary, contractId, accessToken } = useStore();
 
-  const { analysisQuery, highlightQuery } = useContractQueries(
-    contractId,
-    accessToken,
-  );
+  const handleComplete = () => {
+    showConfirm({
+      title: "분석을 종료하시겠습니까?",
+      message: "완료 화면으로 이동하면\n분석 결과를 다시 확인할 수 없습니다.",
+      confirmText: "종료하기",
+      cancelText: "더 보기",
+      onConfirm: () => navigate("/complete"),
+    });
+  };
+
+  const { analysisQuery, highlightQuery } = useContractQueries(contractId, accessToken);
   const { handleError } = useApiError();
   const analysisResult = analysisQuery.data;
   const highlightedFile = highlightQuery.data;
@@ -107,15 +117,7 @@ const Result = () => {
   const [pdfContainerWidth, setPdfContainerWidth] = useState<number>(0);
   const [pdfScale, setPdfScale] = useState(1.0);
 
-  // Modal State
-  const [selectedLegalClause, setSelectedLegalClause] = useState<{
-    id: string;
-    title: string;
-    content: string;
-    law: string;
-    advice: string;
-    negotiationScript: string;
-  } | null>(null);
+  const { openDrawer } = useDrawerStore();
 
   useEffect(() => {
     if (pdfContainerRef.current) {
@@ -179,7 +181,7 @@ const Result = () => {
       (r: AnalysisResultItem) => r.cid === cid,
     );
     if (resultItem) {
-      setSelectedLegalClause({
+      openDrawer({
         id: resultItem.cid,
         title: resultItem.tagName,
         content: resultItem.text,
@@ -206,9 +208,7 @@ const Result = () => {
                 onClick={() => setActiveTab(tab.id as "report" | "pdf")}
                 className={cn(
                   "flex-1 py-2 text-sm font-bold flex items-center justify-center space-x-1.5 transition-all relative z-10 rounded-xl",
-                  isActive
-                    ? "text-slate-800"
-                    : "text-slate-400 hover:text-slate-600",
+                  isActive ? "text-slate-800" : "text-slate-400 hover:text-slate-600",
                 )}
               >
                 {isActive && (
@@ -278,8 +278,7 @@ const Result = () => {
                           <>
                             위험 조항{" "}
                             <span className="text-red-500">
-                              {analysisQuery.isLoading ||
-                                analysisResult?.status === "ANALYZING" ? (
+                              {analysisQuery.isLoading || analysisResult?.status === "ANALYZING" ? (
                                 <span className="inline-block w-8 h-5 bg-slate-100 animate-pulse rounded align-middle mx-1" />
                               ) : (
                                 `${analysisResult?.results.length || 0}건`
@@ -303,8 +302,7 @@ const Result = () => {
               <div className="flex-1 overflow-y-auto pb-32">
                 <div className="px-5 pt-6 space-y-6">
                   {/* Summary Bubbles - Staggered appearance */}
-                  {analysisQuery.isLoading ||
-                    analysisResult?.status === "ANALYZING" ? (
+                  {analysisQuery.isLoading || analysisResult?.status === "ANALYZING" ? (
                     <div className="bg-white p-5 rounded-[24px] rounded-tl-none border border-slate-200/60 shadow-sm relative">
                       <span className="flex items-center space-x-2 text-slate-400">
                         <RefreshCw className="w-4 h-4 animate-spin" />
@@ -332,16 +330,8 @@ const Result = () => {
                     <div className="space-y-3">
                       {/* First Bubble: Greeting */}
                       <motion.div
-                        initial={
-                          hasTypedSummary
-                            ? { opacity: 1, y: 0 }
-                            : { opacity: 0, y: 10 }
-                        }
-                        animate={
-                          isTypingComplete
-                            ? { opacity: 1, y: 0 }
-                            : { opacity: 0, y: 10 }
-                        }
+                        initial={hasTypedSummary ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
+                        animate={isTypingComplete ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
                         transition={{
                           duration: 0.5,
                           ease: "easeOut",
@@ -375,16 +365,8 @@ const Result = () => {
 
                       {/* Second Bubble: Risk Summary */}
                       <motion.div
-                        initial={
-                          hasTypedSummary
-                            ? { opacity: 1, y: 0 }
-                            : { opacity: 0, y: 10 }
-                        }
-                        animate={
-                          isTypingComplete
-                            ? { opacity: 1, y: 0 }
-                            : { opacity: 0, y: 10 }
-                        }
+                        initial={hasTypedSummary ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
+                        animate={isTypingComplete ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
                         transition={{
                           duration: 0.5,
                           ease: "easeOut",
@@ -394,7 +376,9 @@ const Result = () => {
                       >
                         <p className="text-[15px] text-slate-700 leading-relaxed font-medium">
                           {analysisResult?.results?.length === 0 ? (
-                            <span className="font-bold text-green-600">독소 조항이 단 한 건도 발견되지 않았습니다.</span>
+                            <span className="font-bold text-green-600">
+                              독소 조항이 단 한 건도 발견되지 않았습니다.
+                            </span>
                           ) : (
                             <>
                               중요한 위험 조항{" "}
@@ -404,7 +388,9 @@ const Result = () => {
                               이 발견되었습니다.
                             </>
                           )}
-                          {analysisResult?.results?.length === 0 ? " 축하드려요! 매우 공정하고 안전한 계약서입니다." : " 아래 내용을 확인해 보세요."}
+                          {analysisResult?.results?.length === 0
+                            ? " 축하드려요! 매우 공정하고 안전한 계약서입니다."
+                            : " 아래 내용을 확인해 보세요."}
                         </p>
                         {/* SVG Tail */}
                         <div className="absolute top-[-1px] left-[-11px] w-[12px] h-[12px] pointer-events-none">
@@ -447,15 +433,19 @@ const Result = () => {
                           <CheckCircle className="w-12 h-12 text-green-500" />
                         </div>
                         <div className="space-y-1">
-                          <h4 className="text-xl font-black text-slate-800">안심하고 진행하세요!</h4>
+                          <h4 className="text-xl font-black text-slate-800">
+                            안심하고 진행하세요!
+                          </h4>
                           <p className="text-sm text-slate-500 font-medium leading-relaxed">
-                            본 가맹계약서에는 가맹점주에게 불리하게<br />
+                            본 가맹계약서에는 가맹점주에게 불리하게
+                            <br />
                             작용할 수 있는 불공정 독소조항이 감지되지 않았습니다.
                           </p>
                         </div>
                         <div className="w-full h-px bg-slate-100 my-2" />
                         <p className="text-xs text-slate-400">
-                          * 면책 공고: 본 분석은 AI 기술을 활용한 참고용 자료이며,<br />
+                          * 면책 공고: 본 분석은 AI 기술을 활용한 참고용 자료이며,
+                          <br />
                           반드시 법률 전문가의 최종 검토를 권장합니다.
                         </p>
                       </motion.div>
@@ -513,11 +503,7 @@ const Result = () => {
               </div>
               <div className="w-full h-full overflow-auto pt-4 pb-32">
                 {isFetchingHighlight ? (
-                  <div
-                    className={cn(
-                      "flex flex-col min-w-full w-fit items-center",
-                    )}
-                  >
+                  <div className={cn("flex flex-col min-w-full w-fit items-center")}>
                     <PdfSkeleton width={pdfContainerWidth || 390} />
                   </div>
                 ) : highlightedFile || file ? (
@@ -530,16 +516,9 @@ const Result = () => {
                     <div className="shadow-2xl bg-white shrink-0 w-fit">
                       <Document
                         file={highlightedFile || file}
-                        onLoadSuccess={({ numPages }) =>
-                          setPdfNumPages(numPages)
-                        }
-                        loading={
-                          <PdfSkeleton width={pdfContainerWidth || 390} />
-                        }
-                        className={cn(
-                          "flex flex-col w-fit",
-                          pdfScale <= 1 && "items-center",
-                        )}
+                        onLoadSuccess={({ numPages }) => setPdfNumPages(numPages)}
+                        loading={<PdfSkeleton width={pdfContainerWidth || 390} />}
+                        className={cn("flex flex-col w-fit", pdfScale <= 1 && "items-center")}
                       >
                         {Array.from(new Array(pdfNumPages), (_, index) => (
                           <Page
@@ -547,11 +526,7 @@ const Result = () => {
                             pageNumber={index + 1}
                             width={pdfContainerWidth || 390}
                             scale={pdfScale}
-                            loading={
-                              <PdfSkeleton
-                                width={(pdfContainerWidth || 390) * pdfScale}
-                              />
-                            }
+                            loading={<PdfSkeleton width={(pdfContainerWidth || 390) * pdfScale} />}
                             renderTextLayer={false}
                             renderAnnotationLayer={false}
                             className="border-b border-slate-100 last:border-0"
@@ -572,17 +547,13 @@ const Result = () => {
               {file && (
                 <div className="absolute bottom-28 right-6 z-50 flex flex-col space-y-2">
                   <button
-                    onClick={() =>
-                      setPdfScale((prev) => Math.min(prev + 0.2, 2.0))
-                    }
+                    onClick={() => setPdfScale((prev) => Math.min(prev + 0.2, 2.0))}
                     className="bg-slate-900/90 text-white p-3 rounded-full shadow-lg hover:bg-slate-800"
                   >
                     <Plus className="w-6 h-6" />
                   </button>
                   <button
-                    onClick={() =>
-                      setPdfScale((prev) => Math.max(prev - 0.2, 0.6))
-                    }
+                    onClick={() => setPdfScale((prev) => Math.max(prev - 0.2, 0.6))}
                     className="bg-slate-900/90 text-white p-3 rounded-full shadow-lg hover:bg-slate-800"
                   >
                     <Minus className="w-6 h-6" />
@@ -594,41 +565,40 @@ const Result = () => {
         </AnimatePresence>
       </div>
 
-      {/* Slide-up Modal (Original Clause Detail) */}
-      <RiskDetailDrawer
-        isOpen={!!selectedLegalClause}
-        onClose={() => setSelectedLegalClause(null)}
-        data={selectedLegalClause}
-      />
+      {/* Floating Bottom Bar with Two Buttons */}
+      <div className="absolute bottom-0 left-0 right-0 px-6 pt-4 pb-6 bg-gradient-to-t from-slate-50 via-slate-50 to-transparent z-40">
+        <div className="flex space-x-3">
+          {/* Download Button */}
+          <button
+            onClick={activeTab === "report" ? downloadPDF : downloadHighlightedPDF}
+            disabled={
+              activeTab === "report" ? isDownloading : isDownloadingHighlight || !highlightedFile
+            }
+            className={cn(
+              "flex-1 text-white h-14 rounded-2xl font-bold shadow-lg flex items-center justify-center space-x-2 transition-all active:scale-[0.98]",
+              activeTab === "report"
+                ? "bg-[#1e293b] hover:bg-slate-800"
+                : "bg-blue-600 hover:bg-blue-700",
+              (isDownloading || isDownloadingHighlight) && "opacity-75 cursor-not-allowed",
+            )}
+          >
+            {isDownloading || isDownloadingHighlight ? (
+              <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+            ) : (
+              <Download className="w-5 h-5" />
+            )}
+            <span>{activeTab === "report" ? "PDF 저장" : "계약서 저장"}</span>
+          </button>
 
-      {/* Persistent Floating Download Button */}
-      <div className="absolute bottom-0 left-0 right-0 px-6 pt-4 pb-4 bg-gradient-to-t from-slate-50 via-slate-50 to-transparent pointer-events-none">
-        <button
-          onClick={activeTab === "report" ? downloadPDF : downloadHighlightedPDF}
-          disabled={activeTab === "report" ? isDownloading : isDownloadingHighlight || !highlightedFile}
-          className={cn(
-            "w-full text-white h-14 rounded-full font-black shadow-2xl flex items-center justify-center space-x-3 transition-all active:scale-[0.98] pointer-events-auto ring-4 ring-white/30",
-            activeTab === "report"
-              ? "bg-[#1e293b] hover:bg-slate-800"
-              : "bg-blue-600 hover:bg-blue-700",
-            (isDownloading || isDownloadingHighlight) && "opacity-75 cursor-not-allowed",
-          )}
-        >
-          {isDownloading || isDownloadingHighlight ? (
-            <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-          ) : (
-            <Download className="w-5 h-5" />
-          )}
-          <span>
-            {activeTab === "report"
-              ? isDownloading
-                ? "보고서 생성 중..."
-                : "분석 리포트 PDF 다운로드"
-              : isDownloadingHighlight
-                ? "계약서 생성 중..."
-                : "하이라이트 계약서 다운로드"}
-          </span>
-        </button>
+          {/* Finish Button */}
+          <button
+            onClick={handleComplete}
+            className="flex-none px-5 h-14 bg-white border border-slate-200 text-slate-700 rounded-2xl flex items-center justify-center shadow-lg hover:bg-slate-50 active:scale-[0.98] font-bold transition-colors"
+          >
+            <span className="mr-2">확인 완료</span>
+            <CheckCircle className="w-5 h-5 text-green-600" />
+          </button>
+        </div>
       </div>
     </div>
   );

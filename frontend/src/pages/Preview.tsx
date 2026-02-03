@@ -17,6 +17,7 @@ const Preview = () => {
   const [numPages, setNumPages] = useState<number>(0);
   const [pageNumber, setPageNumber] = useState<number>(1);
   const [containerWidth, setContainerWidth] = useState<number>(0);
+  const [containerHeight, setContainerHeight] = useState<number>(0);
   const [isPageRendered, setIsPageRendered] = useState(false);
 
   useEffect(() => {
@@ -45,16 +46,34 @@ const Preview = () => {
     await handleUpload();
   };
 
-  const skeletonWidth = containerWidth ? containerWidth - 32 : 300;
+  // Calculate dimensions to fit within container
+  const paddingX = 32;
+  const paddingY = 160;
+  const availableWidth = containerWidth ? containerWidth - paddingX : 300;
+  const availableHeight = containerHeight ? containerHeight - paddingY : 500;
+
+  // A4 ratio (1 : 1.414)
+  const a4Ratio = 1 / 1.414;
+
+  // Calculate based on height first
+  let finalHeight = availableHeight;
+  let finalWidth = availableHeight * a4Ratio;
+
+  // If height-based width is too wide, scale down based on width instead
+  if (finalWidth > availableWidth) {
+    finalWidth = availableWidth;
+    finalHeight = availableWidth / a4Ratio;
+  }
 
   return (
     <div className="h-full relative flex flex-col overflow-hidden">
       {/* PDF Viewer Area */}
       <div
-        className="flex-1 overflow-auto scrollbar-hide flex justify-center pt-8 pb-32 px-4"
+        className="flex-1 overflow-auto scrollbar-hide flex items-center justify-center pt-4 pb-32 px-4"
         ref={(el) => {
-          if (el && el.clientWidth !== containerWidth) {
-            setContainerWidth(el.clientWidth);
+          if (el) {
+            if (el.clientWidth !== containerWidth) setContainerWidth(el.clientWidth);
+            if (el.clientHeight !== containerHeight) setContainerHeight(el.clientHeight);
           }
         }}
       >
@@ -62,8 +81,8 @@ const Preview = () => {
           <div
             className="relative shadow-xl rounded-xl overflow-hidden border border-slate-200 bg-white"
             style={{
-              width: skeletonWidth,
-              minHeight: !isPageRendered ? skeletonWidth * 1.414 : "auto",
+              width: finalWidth,
+              height: finalHeight,
             }}
           >
             <AnimatePresence>
@@ -75,7 +94,7 @@ const Preview = () => {
                   transition={{ duration: 0.3 }}
                   className="absolute inset-0 z-10"
                 >
-                  <DocumentSkeleton width={skeletonWidth} />
+                  <DocumentSkeleton width={finalWidth} />
                 </motion.div>
               )}
             </AnimatePresence>
@@ -98,10 +117,11 @@ const Preview = () => {
               >
                 <Page
                   pageNumber={pageNumber}
-                  width={containerWidth ? containerWidth - 32 : 300}
+                  width={finalWidth}
                   onRenderSuccess={() => setIsPageRendered(true)}
                   renderTextLayer={false}
                   renderAnnotationLayer={false}
+                  loading={null}
                 />
               </Document>
             </motion.div>
