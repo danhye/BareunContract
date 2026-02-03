@@ -76,8 +76,8 @@ export const handlers = [
     return HttpResponse.json(
       {
         data: {
-          contractId: "c_mock_12345",
-          accessToken: "at_mock_access_token",
+          contractId: `c_mock_${Math.random().toString(36).substring(2, 9)}`,
+          accessToken: `at_mock_${Math.random().toString(36).substring(2, 9)}`,
           originalFileName: filename || file.name,
           uploadedAt: new Date().toISOString(),
         },
@@ -86,145 +86,137 @@ export const handlers = [
     );
   }),
 
-  http.get(
-    "/api/contracts/:contractId/download/report",
-    async ({ request, params }) => {
-      const { contractId } = params;
-      const accessToken = request.headers.get("X-ACCESS-TOKEN");
+  http.get("/api/contracts/:contractId/download/report", async ({ request, params }) => {
+    const { contractId } = params;
+    const accessToken = request.headers.get("X-ACCESS-TOKEN");
 
-      if (!accessToken || contractId === "c_error_401") {
-        return HttpResponse.json(
-          {
-            errorCode: "UNAUTHORIZED",
-            message: "인증 토큰이 누락되었습니다.",
-            path: `/api/contracts/${contractId}/download/report`,
-            timestamp: new Date().toISOString(),
-          },
-          { status: 401 },
-        );
-      }
-
-      // 404 Not Found 시뮬레이션
-      if (contractId === "c_error_404") {
-        return HttpResponse.json(
-          {
-            errorCode: "CONTRACT_NOT_FOUND",
-            message: "계약서가 없거나 만료되었습니다.",
-            path: `/api/contracts/${contractId}/download/report`,
-            timestamp: new Date().toISOString(),
-          },
-          { status: 404 },
-        );
-      }
-
-      // 409 Conflict 시뮬레이션
-      if (contractId === "c_error_409") {
-        return HttpResponse.json(
-          {
-            errorCode: "ANALYSIS_NOT_COMPLETED",
-            message: "분석이 완료되지 않았습니다.",
-            path: `/api/contracts/${contractId}/download/report`,
-            timestamp: new Date().toISOString(),
-          },
-          { status: 409 },
-        );
-      }
-
-      // 500 Internal Server Error 시뮬레이션
-      if (contractId === "c_error_500") {
-        return HttpResponse.json(
-          {
-            errorCode: "INTERNAL_SERVER_ERROR",
-            message:
-              "서버 내부 오류가 발생했습니다.\n잠시 후 다시 시도해주세요.",
-            path: `/api/contracts/${contractId}/download/report`,
-            timestamp: new Date().toISOString(),
-          },
-          { status: 500 },
-        );
-      }
-
-      const minimalPdf = base64ToUint8Array(DUMMY_PDF_BASE64);
-
-      return new HttpResponse(minimalPdf, {
-        headers: {
-          "Content-Type": "application/pdf",
-          "Content-Disposition": `attachment; filename="analysis_report_${contractId}.pdf"`,
-          "Cache-Control": "no-store",
+    if (!accessToken || contractId === "c_error_401") {
+      return HttpResponse.json(
+        {
+          errorCode: "UNAUTHORIZED",
+          message: "인증 토큰이 누락되었습니다.",
+          path: `/api/contracts/${contractId}/download/report`,
+          timestamp: new Date().toISOString(),
         },
-      });
-    },
-  ),
+        { status: 401 },
+      );
+    }
 
-  http.get(
-    "/api/contracts/:contractId/download/highlight",
-    async ({ request, params }) => {
-      const { contractId } = params;
-      const accessToken = request.headers.get("X-ACCESS-TOKEN");
-
-      if (!accessToken || contractId === "c_error_401") {
-        return HttpResponse.json(
-          {
-            errorCode: "UNAUTHORIZED",
-            message: "인증 토큰이 누락되었습니다.",
-            path: `/api/contracts/${contractId}/download/highlight`,
-            timestamp: new Date().toISOString(),
-          },
-          { status: 401 },
-        );
-      }
-
-      // 404 Not Found 시뮬레이션
-      if (contractId === "c_error_404") {
-        return HttpResponse.json(
-          {
-            errorCode: "CONTRACT_NOT_FOUND",
-            message: "계약서가 없거나 만료되었습니다.",
-            path: `/api/contracts/${contractId}/download/highlight`,
-            timestamp: new Date().toISOString(),
-          },
-          { status: 404 },
-        );
-      }
-
-      // 409 Conflict 시뮬레이션
-      if (contractId === "c_error_409") {
-        return HttpResponse.json(
-          {
-            errorCode: "ANALYSIS_NOT_COMPLETED",
-            message: "분석이 완료되지 않았습니다.",
-            path: `/api/contracts/${contractId}/download/highlight`,
-            timestamp: new Date().toISOString(),
-          },
-          { status: 409 },
-        );
-      }
-
-      // 500 Internal Server Error 시뮬레이션
-      if (contractId === "c_error_500") {
-        return HttpResponse.json(
-          {
-            errorCode: "INTERNAL_SERVER_ERROR",
-            message:
-              "서버 내부 오류가 발생했습니다.\n잠시 후 다시 시도해주세요.",
-            path: `/api/contracts/${contractId}/download/highlight`,
-            timestamp: new Date().toISOString(),
-          },
-          { status: 500 },
-        );
-      }
-
-      const minimalPdf = base64ToUint8Array(DUMMY_PDF_BASE64);
-
-      return new HttpResponse(minimalPdf, {
-        headers: {
-          "Content-Type": "application/pdf",
-          "Content-Disposition": `attachment; filename="highlighted_contract_${contractId}.pdf"`,
-          "Cache-Control": "no-store",
+    // 404 Not Found 시뮬레이션
+    if (contractId === "c_error_404") {
+      return HttpResponse.json(
+        {
+          errorCode: "CONTRACT_NOT_FOUND",
+          message: "계약서가 없거나 만료되었습니다.",
+          path: `/api/contracts/${contractId}/download/report`,
+          timestamp: new Date().toISOString(),
         },
-      });
-    },
-  ),
+        { status: 404 },
+      );
+    }
+
+    // 409 Conflict 시뮬레이션
+    if (contractId === "c_error_409") {
+      return HttpResponse.json(
+        {
+          errorCode: "ANALYSIS_NOT_COMPLETED",
+          message: "분석이 완료되지 않았습니다.",
+          path: `/api/contracts/${contractId}/download/report`,
+          timestamp: new Date().toISOString(),
+        },
+        { status: 409 },
+      );
+    }
+
+    // 500 Internal Server Error 시뮬레이션
+    if (contractId === "c_error_500") {
+      return HttpResponse.json(
+        {
+          errorCode: "INTERNAL_SERVER_ERROR",
+          message: "서버 내부 오류가 발생했습니다.\n잠시 후 다시 시도해주세요.",
+          path: `/api/contracts/${contractId}/download/report`,
+          timestamp: new Date().toISOString(),
+        },
+        { status: 500 },
+      );
+    }
+
+    const minimalPdf = base64ToUint8Array(DUMMY_PDF_BASE64);
+
+    return new HttpResponse(minimalPdf, {
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="analysis_report_${contractId}.pdf"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  }),
+
+  http.get("/api/contracts/:contractId/download/highlight", async ({ request, params }) => {
+    const { contractId } = params;
+    const accessToken = request.headers.get("X-ACCESS-TOKEN");
+
+    if (!accessToken || contractId === "c_error_401") {
+      return HttpResponse.json(
+        {
+          errorCode: "UNAUTHORIZED",
+          message: "인증 토큰이 누락되었습니다.",
+          path: `/api/contracts/${contractId}/download/highlight`,
+          timestamp: new Date().toISOString(),
+        },
+        { status: 401 },
+      );
+    }
+
+    // 404 Not Found 시뮬레이션
+    if (contractId === "c_error_404") {
+      return HttpResponse.json(
+        {
+          errorCode: "CONTRACT_NOT_FOUND",
+          message: "계약서가 없거나 만료되었습니다.",
+          path: `/api/contracts/${contractId}/download/highlight`,
+          timestamp: new Date().toISOString(),
+        },
+        { status: 404 },
+      );
+    }
+
+    // 409 Conflict 시뮬레이션
+    if (contractId === "c_error_409") {
+      return HttpResponse.json(
+        {
+          errorCode: "ANALYSIS_NOT_COMPLETED",
+          message: "분석이 완료되지 않았습니다.",
+          path: `/api/contracts/${contractId}/download/highlight`,
+          timestamp: new Date().toISOString(),
+        },
+        { status: 409 },
+      );
+    }
+
+    // 500 Internal Server Error 시뮬레이션
+    if (contractId === "c_error_500") {
+      return HttpResponse.json(
+        {
+          errorCode: "INTERNAL_SERVER_ERROR",
+          message: "서버 내부 오류가 발생했습니다.\n잠시 후 다시 시도해주세요.",
+          path: `/api/contracts/${contractId}/download/highlight`,
+          timestamp: new Date().toISOString(),
+        },
+        { status: 500 },
+      );
+    }
+
+    const minimalPdf = base64ToUint8Array(DUMMY_PDF_BASE64);
+
+    return new HttpResponse(minimalPdf, {
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="highlighted_contract_${contractId}.pdf"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  }),
 
   http.get("/api/contracts/:contractId/report", async ({ request, params }) => {
     const { contractId } = params as { contractId: string };

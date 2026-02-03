@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -25,8 +25,10 @@ import { TIPS, LOADING_STEPS, FINAL_LOOPS } from "../constants/analysis";
 
 const AnalysisLoading = () => {
   const navigate = useNavigate();
-  const { setIsAnalyzing, contractId, accessToken } = useStore();
-  const { isOpen: isGlobalModalOpen, showTip } = useModalStore();
+  const { setIsAnalyzing, contractId, accessToken, resetAnalysisData } = useStore();
+  const { isOpen: isGlobalModalOpen, showTip, showConfirm } = useModalStore();
+  const isLeavingRef = useRef(false);
+  const hasPushedRef = useRef(false);
 
   const { analysisQuery } = useContractQueries(contractId, accessToken);
   const analysisStatus = analysisQuery.data?.status;
@@ -41,14 +43,17 @@ const AnalysisLoading = () => {
   useEffect(() => {
     setIsAnalyzing(true);
 
-    // 팁 롤링 인터벌 (6초마다 변경, 모달이 닫혀있을 때만)
+    // 알림 권한 요청
+    if ("Notification" in window && Notification.permission === "default") {
+      Notification.requestPermission();
+    }
+
     const tipInterval = setInterval(() => {
       if (!isGlobalModalOpen) {
         setCurrentTipIndex((prev) => (prev + 1) % TIPS.length);
       }
     }, 6000);
 
-    // 로딩 단계 텍스트 변경
     const stepInterval = setInterval(() => {
       setCurrentStepIndex((prev) => {
         if (prev < LOADING_STEPS.length - 1) {
@@ -63,6 +68,58 @@ const AnalysisLoading = () => {
       clearInterval(stepInterval);
     };
   }, [setIsAnalyzing, isGlobalModalOpen]);
+
+  // [1단계] 탭 이탈 방지 경고 (브라우저 종료/새로고침)
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!isCompleted && !isError && !isLeavingRef.current) {
+        e.preventDefault();
+        e.returnValue = "";
+        return "";
+      }
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [isCompleted, isError]);
+
+  const handleAttemptExit = () => {
+    showConfirm({
+      title: "분석을 중단하시겠습니까?",
+      message: "지금 페이지를 벗어나시면 분석이 중단될 수 있습니다.",
+      confirmText: "계속 분석하기",
+      cancelText: "페이지 이탈하기",
+      onCancel: () => {
+        isLeavingRef.current = true;
+        // 분석 데이터 초기화 (백그라운드 폴링 및 알림 중단)
+        resetAnalysisData();
+        // 히스토리 스택 꼬임을 방지하기 위해 즉시 홈으로 이동
+        window.location.replace("/");
+      },
+    });
+  };
+
+  useEffect(() => {
+    if (isCompleted || isError) return;
+
+    // 히스토리 트랩 설정 (한 번만 실행되도록 ref로 관리)
+    if (!hasPushedRef.current) {
+      window.history.pushState(null, "", window.location.href);
+      hasPushedRef.current = true;
+    }
+
+    const handlePopState = () => {
+      // 명시적으로 이탈 중인 경우 트랩 무시
+      if (isLeavingRef.current) return;
+
+      // 다시 더미 상태를 추가하여 현재 페이지 유지하고 모달 띄움
+      window.history.pushState(null, "", window.location.href);
+      handleAttemptExit();
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [isCompleted, isError]);
 
   // 1. 체크 표시 로직 (순차적 처리)
   useEffect(() => {
@@ -166,10 +223,7 @@ const AnalysisLoading = () => {
             className="absolute z-20 flex flex-col items-center justify-center"
           >
             <div className="relative">
-              <Scan
-                className="w-20 h-20 text-blue-600 drop-shadow-2xl"
-                strokeWidth={2}
-              />
+              <Scan className="w-20 h-20 text-blue-600 drop-shadow-2xl" strokeWidth={2} />
               {/* Vertical Scanning Line */}
               <motion.div
                 animate={{
@@ -203,10 +257,7 @@ const AnalysisLoading = () => {
             }}
             className="absolute z-20"
           >
-            <Search
-              className="w-20 h-20 text-purple-600 drop-shadow-2xl"
-              strokeWidth={2}
-            />
+            <Search className="w-20 h-20 text-purple-600 drop-shadow-2xl" strokeWidth={2} />
           </motion.div>
         );
       case 2: // 법률 AI 분석 (BrainCircuit + Pulse + Orbit)
@@ -219,10 +270,7 @@ const AnalysisLoading = () => {
             className="absolute z-20 flex items-center justify-center"
           >
             <div className="relative">
-              <BrainCircuit
-                className="w-20 h-20 text-indigo-600 drop-shadow-2xl"
-                strokeWidth={2}
-              />
+              <BrainCircuit className="w-20 h-20 text-indigo-600 drop-shadow-2xl" strokeWidth={2} />
               {/* Pulsing ring */}
               <motion.div
                 animate={{
@@ -259,10 +307,7 @@ const AnalysisLoading = () => {
             className="absolute z-20"
           >
             <div className="relative">
-              <FileText
-                className="w-20 h-20 text-slate-600 drop-shadow-2xl"
-                strokeWidth={2}
-              />
+              <FileText className="w-20 h-20 text-slate-600 drop-shadow-2xl" strokeWidth={2} />
               <motion.div
                 animate={{
                   opacity: [0, 1, 0],
@@ -288,10 +333,7 @@ const AnalysisLoading = () => {
             className="absolute z-20 flex items-center justify-center"
           >
             <div className="relative">
-              <PenTool
-                className="w-20 h-20 text-emerald-600 drop-shadow-2xl"
-                strokeWidth={2}
-              />
+              <PenTool className="w-20 h-20 text-emerald-600 drop-shadow-2xl" strokeWidth={2} />
               <motion.div
                 animate={{
                   rotate: [-5, 5, -5],
@@ -322,7 +364,7 @@ const AnalysisLoading = () => {
 
       <div className="relative z-10 w-full h-full px-6 flex flex-col justify-between items-center py-12">
         {isError ? (
-          <AnalysisError onHome={() => navigate("/")} />
+          <AnalysisError onHome={() => navigate("/")} onRetry={() => analysisQuery.refetch()} />
         ) : (
           /* Normal Loading / Completed State */
           <div className="flex-1 w-full flex flex-col items-center justify-center space-y-2">
@@ -515,7 +557,42 @@ const AnalysisLoading = () => {
           </div>
         )}
 
-        {/* 3. Rotating Legal Tips (Improved UI) */}
+        {/* 3. Notification Permission Guide & Background Guide (Step 1 Addition) */}
+        {!isCompleted && !isError && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="w-full max-w-sm px-4 mb-4"
+          >
+            <div className="bg-blue-50/50 backdrop-blur-sm border border-blue-100 rounded-2xl p-4 flex items-center space-x-4 shadow-sm">
+              <div className="bg-blue-100 p-2 rounded-xl">
+                <Megaphone className="w-5 h-5 text-blue-600" />
+              </div>
+              <div className="flex-1">
+                <p className="text-xs font-bold text-slate-800 leading-snug">
+                  {Notification.permission === "granted"
+                    ? "알림이 활성화되었습니다!"
+                    : "알림을 허용하고 분석 결과를 받아보세요"}
+                </p>
+                <p className="text-[10px] text-slate-500 font-medium mt-0.5">
+                  {Notification.permission === "granted"
+                    ? "분석이 끝나면 시스템 알림으로 알려드려요."
+                    : "브라우저 상단 알림 허용을 클릭해 주세요."}
+                </p>
+              </div>
+              {Notification.permission !== "granted" && (
+                <button
+                  onClick={() => Notification.requestPermission()}
+                  className="px-3 py-1.5 bg-blue-600 text-white text-[10px] font-bold rounded-lg shadow-sm hover:bg-blue-700 transition-colors"
+                >
+                  권한 요청
+                </button>
+              )}
+            </div>
+          </motion.div>
+        )}
+
+        {/* 4. Rotating Legal Tips (Improved UI) */}
         <div className="w-full max-w-sm pb-6">
           <div className="flex items-center justify-between mb-3 px-1">
             <div className="flex items-center space-x-2">
@@ -532,9 +609,7 @@ const AnalysisLoading = () => {
                   key={idx}
                   onClick={() => setCurrentTipIndex(idx)}
                   className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer hover:bg-slate-400 ${
-                    idx === currentTipIndex
-                      ? "w-4 bg-slate-800"
-                      : "w-1.5 bg-slate-300"
+                    idx === currentTipIndex ? "w-4 bg-slate-800" : "w-1.5 bg-slate-100"
                   }`}
                 />
               ))}

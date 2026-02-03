@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { persist } from "zustand/middleware";
 
 interface ChatMessage {
   id: string;
@@ -31,40 +32,78 @@ interface AppState {
   hasTypedSummary: boolean;
   setHasTypedSummary: (typed: boolean) => void;
 
+  pollingCount: number;
+  setPollingCount: (count: number | ((prev: number) => number)) => void;
+
+  isHydrated: boolean;
+  setIsHydrated: (isHydrated: boolean) => void;
+
   resetAnalysisData: () => void;
 }
 
-export const useStore = create<AppState>((set) => ({
-  file: null,
-  setFile: (file) =>
-    set({ file, hasTypedSummary: false, contractId: null, accessToken: null }),
-
-  isAnalyzing: false,
-  setIsAnalyzing: (isAnalyzing) => set({ isAnalyzing }),
-
-  chatMessages: [],
-  addChatMessage: (message) =>
-    set((state) => ({ chatMessages: [...state.chatMessages, message] })),
-
-  contractId: null,
-  setContractId: (contractId) => set({ contractId }),
-
-  accessToken: null,
-  setAccessToken: (accessToken) => set({ accessToken }),
-
-  currentView: "home",
-  setCurrentView: (view) => set({ currentView: view }),
-
-  hasTypedSummary: false,
-  setHasTypedSummary: (hasTypedSummary) => set({ hasTypedSummary }),
-
-  resetAnalysisData: () =>
-    set({
+export const useStore = create<AppState>()(
+  persist(
+    (set) => ({
       file: null,
-      contractId: null,
-      accessToken: null,
+      setFile: (file) =>
+        set({
+          file,
+          hasTypedSummary: false,
+          contractId: null,
+          accessToken: null,
+          pollingCount: 0,
+        }),
+
       isAnalyzing: false,
-      hasTypedSummary: false,
+      setIsAnalyzing: (isAnalyzing) => set({ isAnalyzing }),
+
       chatMessages: [],
+      addChatMessage: (message) =>
+        set((state) => ({ chatMessages: [...state.chatMessages, message] })),
+
+      contractId: null,
+      setContractId: (contractId) => set({ contractId }),
+
+      accessToken: null,
+      setAccessToken: (accessToken) => set({ accessToken }),
+
+      currentView: "home",
+      setCurrentView: (view) => set({ currentView: view }),
+
+      hasTypedSummary: false,
+      setHasTypedSummary: (hasTypedSummary) => set({ hasTypedSummary }),
+
+      pollingCount: 0,
+      setPollingCount: (count) =>
+        set((state) => ({
+          pollingCount: typeof count === "function" ? count(state.pollingCount) : count,
+        })),
+
+      isHydrated: false,
+      setIsHydrated: (isHydrated) => set({ isHydrated }),
+
+      resetAnalysisData: () =>
+        set({
+          file: null,
+          contractId: null,
+          accessToken: null,
+          isAnalyzing: false,
+          hasTypedSummary: false,
+          chatMessages: [],
+          pollingCount: 0,
+        }),
     }),
-}));
+    {
+      name: "analysis-storage",
+      onRehydrateStorage: () => (state) => {
+        state?.setIsHydrated(true);
+      },
+      partialize: (state) => ({
+        contractId: state.contractId,
+        accessToken: state.accessToken,
+        isAnalyzing: state.isAnalyzing,
+        pollingCount: state.pollingCount,
+      }),
+    },
+  ),
+);

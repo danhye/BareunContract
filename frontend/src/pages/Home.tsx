@@ -1,11 +1,5 @@
 import React, { useRef, useState, useEffect } from "react";
-import {
-  Upload,
-  ShieldCheck,
-  Brain,
-  FileText,
-  CheckCircle,
-} from "lucide-react";
+import { ShieldCheck, Brain, FileText, CheckCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useContract } from "../hooks/useContract";
 import { useStore } from "../store/useStore";
@@ -41,14 +35,13 @@ const Home = () => {
     <div className="h-full overflow-y-auto w-full p-6 relative scroll-smooth space-y-8 scrollbar-hide">
       {/* Hero Section */}
       <section className="space-y-4">
-        <div className="inline-flex items-center space-x-2 bg-blue-50 text-blue-700 px-3 py-1 rounded-full text-sm font-semibold">
-          <ShieldCheck className="w-4 h-4" />
-          <span>안심 창업 파트너</span>
+        <div className="inline-flex items-center space-x-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-4 py-1.5 rounded-full text-xs font-bold shadow-lg shadow-blue-600/20 animate-in fade-in slide-in-from-left duration-700">
+          <ShieldCheck className="w-3.5 h-3.5" />
+          <span className="tracking-tight">안심 창업 파트너</span>
         </div>
         <h2 className="text-3xl font-heading font-bold leading-tight text-slate-800">
-          계약서, <br />
-          <span className="text-blue-600">찍어서 올리면</span> <br />
-          독소조항 끝.
+          복잡한 계약서는 맡기고, <br />
+          <span className="text-blue-600">안심하고 창업</span>하세요.
         </h2>
         <p className="text-lg text-slate-600 leading-relaxed">
           어려운 프랜차이즈 계약서,
@@ -64,9 +57,7 @@ const Home = () => {
             <div className="bg-green-100 p-6 rounded-full inline-flex mb-4">
               <ShieldCheck className="w-10 h-10 text-green-600" />
             </div>
-            <h3 className="text-xl font-bold text-slate-900 mb-1">
-              파일이 준비되었습니다
-            </h3>
+            <h3 className="text-xl font-bold text-slate-900 mb-1">파일이 준비되었습니다</h3>
             <p className="text-slate-500 text-sm mb-6 max-w-[200px] mx-auto truncate font-medium bg-slate-100 px-3 py-1 rounded-full">
               {file.name}
             </p>
@@ -111,16 +102,14 @@ const Home = () => {
             )}
           >
             <div className="bg-blue-100 p-6 rounded-full mb-6 group-hover:scale-110 transition-transform duration-300">
-              <Upload className="w-10 h-10 text-blue-600" />
+              <FileText className="w-10 h-10 text-blue-600" />
             </div>
-            <h3 className="text-xl font-bold text-slate-900 mb-2">
-              계약서 업로드
-            </h3>
-            <p className="text-slate-500">
-              PDF 파일이나 사진을 <br />
-              여기에 끌어다 놓으세요
+            <h3 className="text-xl font-bold text-slate-900 mb-2">분석할 계약서 선택</h3>
+            <p className="text-slate-500 text-sm leading-relaxed">
+              PDF 형식의 파일을 여기에 <br />
+              끌어다 놓거나 클릭해서 업로드하세요
             </p>
-            <div className="mt-6 bg-slate-900 text-white px-6 py-3 rounded-xl font-button font-bold shadow-lg shadow-blue-900/20 group-hover:bg-blue-600 transition-colors">
+            <div className="mt-6 bg-slate-900 text-white px-8 py-3 rounded-xl font-button font-bold shadow-lg shadow-blue-900/20 group-hover:bg-blue-600 transition-all duration-300">
               파일 선택하기
             </div>
             <input
@@ -136,9 +125,7 @@ const Home = () => {
 
       {/* Features Grid */}
       <section className="space-y-4 pb-6">
-        <h3 className="text-lg font-bold text-slate-800 px-1">
-          안심 계약 솔루션
-        </h3>
+        <h3 className="text-lg font-bold text-slate-800 px-1">안심 계약 솔루션</h3>
         <div className="grid gap-4">
           {/* Feature 1 */}
           <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm flex items-start space-x-4">

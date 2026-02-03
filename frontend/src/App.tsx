@@ -8,6 +8,7 @@ import AnalysisLoading from "./pages/AnalysisLoading";
 import NotFound from "./pages/NotFound";
 
 import GlobalModal from "./components/common/GlobalModal";
+import AnalysisObserver from "./components/AnalysisObserver";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -24,6 +25,7 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
+        <AnalysisObserver />
         <GlobalModal />
         <Routes>
           <Route path="/" element={<MobileLayout />}>
