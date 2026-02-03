@@ -158,7 +158,6 @@ public class PdfExtractor {
                             return map;
                         })
                         .toList())
-                .aiResult(null)
                 .build();
     }
 }

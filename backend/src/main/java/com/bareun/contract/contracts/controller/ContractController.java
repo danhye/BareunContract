@@ -2,6 +2,7 @@ package com.bareun.contract.contracts.controller;
 
 import com.bareun.contract.contracts.dto.AiCallbackRequest;
 import com.bareun.contract.contracts.dto.ContractUploadResponse;
+import com.bareun.contract.contracts.service.ContractDeleteService;
 import com.bareun.contract.contracts.service.ContractService;
 import com.bareun.contract.contracts.service.ContractUploadService;
 import com.bareun.contract.global.response.CommonResponse;
@@ -23,6 +24,7 @@ public class ContractController {
 
     private final ContractUploadService uploadService;
     private final ContractService contractService;
+    private final ContractDeleteService contractDeleteService;
 
     @Operation(
            summary = "계약서 PDF 업로드",
@@ -40,6 +42,26 @@ public class ContractController {
         ContractUploadResponse response = uploadService.upload(file, name);
         return ResponseEntity.status(ResultCode.SUCCESS.getStatus())
                 .body(new CommonResponse<>(ResultCode.SUCCESS, response));
+    }
+
+    @Operation(
+            summary = "계약서 삭제",
+            description = "지정한 contractId의 계약서를 즉시 삭제"
+    )
+    @DeleteMapping("/{contractId}")
+    public ResponseEntity<CommonResponse<Void>> deleteContract(
+            @PathVariable String contractId,
+            @RequestHeader("X-ACCESS-TOKEN") String accessToken
+    ) {
+        java.util.UUID uuid;
+        try {
+            uuid = java.util.UUID.fromString(contractId);
+        } catch (IllegalArgumentException e) {
+            throw new com.bareun.contract.global.exception.GlobalException(ResultCode.INVALID_INPUT);
+        }
+        contractDeleteService.deleteNow(uuid);
+        return ResponseEntity.status(ResultCode.SUCCESS.getStatus())
+                .body(new CommonResponse<>(ResultCode.SUCCESS));
     }
 
     @Operation(
