@@ -1,5 +1,11 @@
 import React, { useRef, useState, useEffect } from "react";
-import { Upload, ShieldCheck } from "lucide-react";
+import {
+  Upload,
+  ShieldCheck,
+  Brain,
+  FileText,
+  CheckCircle,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useContract } from "../hooks/useContract";
 import { useStore } from "../store/useStore";
@@ -126,6 +132,53 @@ const Home = () => {
             />
           </div>
         )}
+      </section>
+
+      {/* Features Grid */}
+      <section className="space-y-4 pb-6">
+        <h3 className="text-lg font-bold text-slate-800 px-1">
+          안심 계약 솔루션
+        </h3>
+        <div className="grid gap-4">
+          {/* Feature 1 */}
+          <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm flex items-start space-x-4">
+            <div className="bg-blue-50 p-3 rounded-xl flex-shrink-0">
+              <Brain className="w-6 h-6 text-blue-600" />
+            </div>
+            <div>
+              <h4 className="font-bold text-slate-900 mb-1">AI 스마트 분석</h4>
+              <p className="text-sm text-slate-600 leading-snug break-keep">
+                복잡한 계약서, AI가 빠짐없이 분석하여 위험을 알려드려요.
+              </p>
+            </div>
+          </div>
+
+          {/* Feature 2 */}
+          <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm flex items-start space-x-4">
+            <div className="bg-green-50 p-3 rounded-xl flex-shrink-0">
+              <FileText className="w-6 h-6 text-green-600" />
+            </div>
+            <div>
+              <h4 className="font-bold text-slate-900 mb-1">안심 리포트</h4>
+              <p className="text-sm text-slate-600 leading-snug break-keep">
+                위험 요소를 한눈에 파악하는 리포트를 제공해요.
+              </p>
+            </div>
+          </div>
+
+          {/* Feature 3 */}
+          <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm flex items-start space-x-4">
+            <div className="bg-purple-50 p-3 rounded-xl flex-shrink-0">
+              <CheckCircle className="w-6 h-6 text-purple-600" />
+            </div>
+            <div>
+              <h4 className="font-bold text-slate-900 mb-1">필수 가이드</h4>
+              <p className="text-sm text-slate-600 leading-snug break-keep">
+                놓치기 쉬운 계약 필수 항목, 체크리스트로 확인하세요.
+              </p>
+            </div>
+          </div>
+        </div>
       </section>
     </div>
   );
