@@ -32,7 +32,7 @@ const AnalysisError = ({ onHome }: AnalysisErrorProps) => {
       </motion.div>
       <div className="text-center space-y-3">
         <h2 className="text-2xl font-bold text-slate-800">
-          분석 중 오류가 발생했습니다
+          처리 중 오류가 발생했습니다
         </h2>
         <p className="text-sm text-slate-500 leading-relaxed">
           일시적인 오류일 수 있습니다.

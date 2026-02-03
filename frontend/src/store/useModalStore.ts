@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-type ModalType = "alert" | "confirm";
+type ModalType = "alert" | "confirm" | "tip";
 
 interface ModalOptions {
   title?: string;
@@ -10,6 +10,11 @@ interface ModalOptions {
   onConfirm?: () => void;
   onCancel?: () => void;
   type?: ModalType;
+  // Tip specific
+  icon?: string;
+  color?: string;
+  lawClause?: string;
+  isCompleted?: boolean;
 }
 
 interface ModalState {
@@ -17,6 +22,7 @@ interface ModalState {
   options: ModalOptions;
   showAlert: (options: Omit<ModalOptions, "type">) => void;
   showConfirm: (options: Omit<ModalOptions, "type">) => void;
+  showTip: (options: Omit<ModalOptions, "type">) => void;
   closeModal: () => void;
 }
 
@@ -35,6 +41,11 @@ export const useModalStore = create<ModalState>((set) => ({
     set({
       isOpen: true,
       options: { ...options, type: "confirm" },
+    }),
+  showTip: (options) =>
+    set({
+      isOpen: true,
+      options: { ...options, type: "tip" },
     }),
   closeModal: () => set({ isOpen: false }),
 }));
