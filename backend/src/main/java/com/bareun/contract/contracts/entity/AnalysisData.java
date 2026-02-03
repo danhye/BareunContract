@@ -40,7 +40,4 @@ public class AnalysisData extends BaseEntity {
 
     @Column(name = "계약_문항_조", length = 255)
     private String label;
-
-    @Column(name = "AI_분석_결과", columnDefinition = "TEXT")
-    private String aiResult;
 }

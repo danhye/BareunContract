@@ -25,11 +25,11 @@ public class Contract extends BaseEntity {
     @Column(name = "name")
     private String name;
 
-    // 계약서 처리 상태 ((UPLOADED / ANALYZING / COMPLETED / FAILED)
+    // 계약서 처리 상태 ((UPLOADED / ANALYZING / COMPLETED / FAILED / DELETED)
     @Column(name = "status", nullable = false)
     private String status;
 
-    @Column(name = "origin_path", nullable = false)
+    @Column(name = "origin_path")
     private String originPath;
 
     @JdbcTypeCode(SqlTypes.JSON)

@@ -39,12 +39,14 @@ public class SecurityConfig {
         RequestMatcher reportMatcher = builder.matcher(HttpMethod.GET, "/api/contracts/{contractId}/report");
         RequestMatcher downloadReportMatcher = builder.matcher(HttpMethod.GET, "/api/contracts/{contractId}/download/report");
         RequestMatcher downloadHighlightMatcher = builder.matcher(HttpMethod.GET, "/api/contracts/{contractId}/download/highlight");
+        RequestMatcher deleteContractMatcher = builder.matcher(HttpMethod.DELETE, "/api/contracts/{contractId}");
 
         // 보호 대상 3개를 하나로 묶어서 필터에서 사용
         RequestMatcher protectedMatcher = new OrRequestMatcher(
             reportMatcher,
             downloadReportMatcher,
-            downloadHighlightMatcher
+            downloadHighlightMatcher,
+            deleteContractMatcher
         );
 
         // 토큰 헤더 검사 + Redis 유효성 확인
