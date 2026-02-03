@@ -51,7 +51,7 @@ const Preview = () => {
     <div className="h-full relative flex flex-col overflow-hidden">
       {/* PDF Viewer Area */}
       <div
-        className="flex-1 overflow-auto scrollbar-hide flex items-start justify-center pt-8 pb-32 px-4"
+        className="flex-1 overflow-auto scrollbar-hide flex justify-center pt-8 pb-32 px-4"
         ref={(el) => {
           if (el && el.clientWidth !== containerWidth) {
             setContainerWidth(el.clientWidth);
@@ -61,7 +61,10 @@ const Preview = () => {
         {file ? (
           <div
             className="relative shadow-xl rounded-xl overflow-hidden border border-slate-200 bg-white"
-            style={{ width: skeletonWidth, minHeight: !isPageRendered ? skeletonWidth * 1.414 : "auto" }}
+            style={{
+              width: skeletonWidth,
+              minHeight: !isPageRendered ? skeletonWidth * 1.414 : "auto",
+            }}
           >
             <AnimatePresence>
               {!isPageRendered && (
@@ -76,16 +79,6 @@ const Preview = () => {
                 </motion.div>
               )}
             </AnimatePresence>
-
-            {/*
-              - [x] Premium Skeleton Design (Toss style)
-                  - [x] Update `DocumentSkeleton` with realistic contract structure
-                  - [x] Implement smooth wave-shimmer animation
-                  - [x] Verify premium feel
-              - [x] Fix Document Skeleton compilation errors
-                  - [x] Move sub-components out of render
-                  - [x] Ensure stable animation state
-            */}
 
             <motion.div
               animate={{ opacity: isPageRendered ? 1 : 0 }}
