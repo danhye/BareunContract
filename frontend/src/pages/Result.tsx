@@ -76,7 +76,8 @@ const itemVariants = {
 const Result = () => {
   const navigate = useNavigate();
   const { showConfirm } = useModalStore();
-  const { file, hasTypedSummary, setHasTypedSummary, contractId, accessToken } = useStore();
+  const { file, hasTypedSummary, setHasTypedSummary, contractId, accessToken } =
+    useStore();
 
   const handleComplete = () => {
     showConfirm({
@@ -84,11 +85,15 @@ const Result = () => {
       message: "완료 화면으로 이동하면\n분석 결과를 다시 확인할 수 없습니다.",
       confirmText: "종료하기",
       cancelText: "더 보기",
+      color: "rose",
       onConfirm: () => navigate("/complete"),
     });
   };
 
-  const { analysisQuery, highlightQuery } = useContractQueries(contractId, accessToken);
+  const { analysisQuery, highlightQuery } = useContractQueries(
+    contractId,
+    accessToken,
+  );
   const { handleError } = useApiError();
   const analysisResult = analysisQuery.data;
   const highlightedFile = highlightQuery.data;
@@ -208,7 +213,9 @@ const Result = () => {
                 onClick={() => setActiveTab(tab.id as "report" | "pdf")}
                 className={cn(
                   "flex-1 py-2 text-sm font-bold flex items-center justify-center space-x-1.5 transition-all relative z-10 rounded-xl",
-                  isActive ? "text-slate-800" : "text-slate-400 hover:text-slate-600",
+                  isActive
+                    ? "text-slate-800"
+                    : "text-slate-400 hover:text-slate-600",
                 )}
               >
                 {isActive && (
@@ -266,7 +273,9 @@ const Result = () => {
                         }}
                         className={cn(
                           "absolute inset-0 rounded-full z-0",
-                          analysisResult?.results?.length === 0 ? "bg-green-400" : "bg-red-400",
+                          analysisResult?.results?.length === 0
+                            ? "bg-green-400"
+                            : "bg-red-400",
                         )}
                       />
                     </div>
@@ -278,7 +287,8 @@ const Result = () => {
                           <>
                             위험 조항{" "}
                             <span className="text-red-500">
-                              {analysisQuery.isLoading || analysisResult?.status === "ANALYZING" ? (
+                              {analysisQuery.isLoading ||
+                              analysisResult?.status === "ANALYZING" ? (
                                 <span className="inline-block w-8 h-5 bg-slate-100 animate-pulse rounded align-middle mx-1" />
                               ) : (
                                 `${analysisResult?.results.length || 0}건`
@@ -302,7 +312,8 @@ const Result = () => {
               <div className="flex-1 overflow-y-auto pb-32">
                 <div className="px-5 pt-6 space-y-6">
                   {/* Summary Bubbles - Staggered appearance */}
-                  {analysisQuery.isLoading || analysisResult?.status === "ANALYZING" ? (
+                  {analysisQuery.isLoading ||
+                  analysisResult?.status === "ANALYZING" ? (
                     <div className="bg-white p-5 rounded-[24px] rounded-tl-none border border-slate-200/60 shadow-sm relative">
                       <span className="flex items-center space-x-2 text-slate-400">
                         <RefreshCw className="w-4 h-4 animate-spin" />
@@ -330,8 +341,16 @@ const Result = () => {
                     <div className="space-y-3">
                       {/* First Bubble: Greeting */}
                       <motion.div
-                        initial={hasTypedSummary ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
-                        animate={isTypingComplete ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
+                        initial={
+                          hasTypedSummary
+                            ? { opacity: 1, y: 0 }
+                            : { opacity: 0, y: 10 }
+                        }
+                        animate={
+                          isTypingComplete
+                            ? { opacity: 1, y: 0 }
+                            : { opacity: 0, y: 10 }
+                        }
                         transition={{
                           duration: 0.5,
                           ease: "easeOut",
@@ -365,8 +384,16 @@ const Result = () => {
 
                       {/* Second Bubble: Risk Summary */}
                       <motion.div
-                        initial={hasTypedSummary ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
-                        animate={isTypingComplete ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
+                        initial={
+                          hasTypedSummary
+                            ? { opacity: 1, y: 0 }
+                            : { opacity: 0, y: 10 }
+                        }
+                        animate={
+                          isTypingComplete
+                            ? { opacity: 1, y: 0 }
+                            : { opacity: 0, y: 10 }
+                        }
                         transition={{
                           duration: 0.5,
                           ease: "easeOut",
@@ -439,46 +466,51 @@ const Result = () => {
                           <p className="text-sm text-slate-500 font-medium leading-relaxed">
                             본 가맹계약서에는 가맹점주에게 불리하게
                             <br />
-                            작용할 수 있는 불공정 독소조항이 감지되지 않았습니다.
+                            작용할 수 있는 불공정 독소조항이 감지되지
+                            않았습니다.
                           </p>
                         </div>
                         <div className="w-full h-px bg-slate-100 my-2" />
                         <p className="text-xs text-slate-400">
-                          * 면책 공고: 본 분석은 AI 기술을 활용한 참고용 자료이며,
+                          * 면책 공고: 본 분석은 AI 기술을 활용한 참고용
+                          자료이며,
                           <br />
                           반드시 법률 전문가의 최종 검토를 권장합니다.
                         </p>
                       </motion.div>
                     ) : (
-                      (analysisResult?.results || []).map((risk: AnalysisResultItem) => (
-                        <motion.div
-                          key={risk.cid}
-                          variants={itemVariants}
-                          className="bg-white border-[4px] border-amber-300 rounded-[28px] p-5 shadow-lg shadow-amber-100/50 space-y-4"
-                        >
-                          <div className="flex items-center space-x-2 text-amber-600 font-black tracking-tight cursor-default">
-                            <AlertTriangle className="w-6 h-6 fill-amber-100" />
-                            <span className="text-lg">
-                              {risk.tagName} <span className="text-gray">감지됨</span>
-                            </span>
-                            <ChevronRight className="w-5 h-5 ml-auto text-amber-400" />
-                          </div>
-
-                          <div className="bg-slate-50 border border-slate-100 p-4 rounded-xl">
-                            <p className="text-[14px] text-slate-700 leading-relaxed font-medium">
-                              {risk.text}
-                            </p>
-                          </div>
-
-                          <button
-                            onClick={() => handleShowOriginal(risk.cid)}
-                            className="w-full bg-gradient-to-r from-[#3b82f6] to-[#2563eb] text-white py-3.5 rounded-xl font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] flex items-center justify-center space-x-2"
+                      (analysisResult?.results || []).map(
+                        (risk: AnalysisResultItem) => (
+                          <motion.div
+                            key={risk.cid}
+                            variants={itemVariants}
+                            className="bg-white border-[4px] border-amber-300 rounded-[28px] p-5 shadow-lg shadow-amber-100/50 space-y-4"
                           >
-                            <FileText className="w-4 h-4" />
-                            <span>상세 분석 보기</span>
-                          </button>
-                        </motion.div>
-                      ))
+                            <div className="flex items-center space-x-2 text-amber-600 font-black tracking-tight cursor-default">
+                              <AlertTriangle className="w-6 h-6 fill-amber-100" />
+                              <span className="text-lg">
+                                {risk.tagName}{" "}
+                                <span className="text-gray">감지됨</span>
+                              </span>
+                              <ChevronRight className="w-5 h-5 ml-auto text-amber-400" />
+                            </div>
+
+                            <div className="bg-slate-50 border border-slate-100 p-4 rounded-xl">
+                              <p className="text-[14px] text-slate-700 leading-relaxed font-medium">
+                                {risk.text}
+                              </p>
+                            </div>
+
+                            <button
+                              onClick={() => handleShowOriginal(risk.cid)}
+                              className="w-full bg-gradient-to-r from-[#3b82f6] to-[#2563eb] text-white py-3.5 rounded-xl font-bold shadow-md hover:shadow-lg transition-all active:scale-[0.98] flex items-center justify-center space-x-2"
+                            >
+                              <FileText className="w-4 h-4" />
+                              <span>상세 분석 보기</span>
+                            </button>
+                          </motion.div>
+                        ),
+                      )
                     )}
                   </motion.div>
                 </div>
@@ -503,7 +535,11 @@ const Result = () => {
               </div>
               <div className="w-full h-full overflow-auto pt-4 pb-32">
                 {isFetchingHighlight ? (
-                  <div className={cn("flex flex-col min-w-full w-fit items-center")}>
+                  <div
+                    className={cn(
+                      "flex flex-col min-w-full w-fit items-center",
+                    )}
+                  >
                     <PdfSkeleton width={pdfContainerWidth || 390} />
                   </div>
                 ) : highlightedFile || file ? (
@@ -516,9 +552,16 @@ const Result = () => {
                     <div className="shadow-2xl bg-white shrink-0 w-fit">
                       <Document
                         file={highlightedFile || file}
-                        onLoadSuccess={({ numPages }) => setPdfNumPages(numPages)}
-                        loading={<PdfSkeleton width={pdfContainerWidth || 390} />}
-                        className={cn("flex flex-col w-fit", pdfScale <= 1 && "items-center")}
+                        onLoadSuccess={({ numPages }) =>
+                          setPdfNumPages(numPages)
+                        }
+                        loading={
+                          <PdfSkeleton width={pdfContainerWidth || 390} />
+                        }
+                        className={cn(
+                          "flex flex-col w-fit",
+                          pdfScale <= 1 && "items-center",
+                        )}
                       >
                         {Array.from(new Array(pdfNumPages), (_, index) => (
                           <Page
@@ -526,7 +569,11 @@ const Result = () => {
                             pageNumber={index + 1}
                             width={pdfContainerWidth || 390}
                             scale={pdfScale}
-                            loading={<PdfSkeleton width={(pdfContainerWidth || 390) * pdfScale} />}
+                            loading={
+                              <PdfSkeleton
+                                width={(pdfContainerWidth || 390) * pdfScale}
+                              />
+                            }
                             renderTextLayer={false}
                             renderAnnotationLayer={false}
                             className="border-b border-slate-100 last:border-0"
@@ -547,13 +594,17 @@ const Result = () => {
               {file && (
                 <div className="absolute bottom-28 right-6 z-50 flex flex-col space-y-2">
                   <button
-                    onClick={() => setPdfScale((prev) => Math.min(prev + 0.2, 2.0))}
+                    onClick={() =>
+                      setPdfScale((prev) => Math.min(prev + 0.2, 2.0))
+                    }
                     className="bg-slate-900/90 text-white p-3 rounded-full shadow-lg hover:bg-slate-800"
                   >
                     <Plus className="w-6 h-6" />
                   </button>
                   <button
-                    onClick={() => setPdfScale((prev) => Math.max(prev - 0.2, 0.6))}
+                    onClick={() =>
+                      setPdfScale((prev) => Math.max(prev - 0.2, 0.6))
+                    }
                     className="bg-slate-900/90 text-white p-3 rounded-full shadow-lg hover:bg-slate-800"
                   >
                     <Minus className="w-6 h-6" />
@@ -570,16 +621,21 @@ const Result = () => {
         <div className="flex space-x-3">
           {/* Download Button */}
           <button
-            onClick={activeTab === "report" ? downloadPDF : downloadHighlightedPDF}
+            onClick={
+              activeTab === "report" ? downloadPDF : downloadHighlightedPDF
+            }
             disabled={
-              activeTab === "report" ? isDownloading : isDownloadingHighlight || !highlightedFile
+              activeTab === "report"
+                ? isDownloading
+                : isDownloadingHighlight || !highlightedFile
             }
             className={cn(
               "flex-1 text-white h-14 rounded-2xl font-bold shadow-lg flex items-center justify-center space-x-2 transition-all active:scale-[0.98]",
               activeTab === "report"
                 ? "bg-[#1e293b] hover:bg-slate-800"
                 : "bg-blue-600 hover:bg-blue-700",
-              (isDownloading || isDownloadingHighlight) && "opacity-75 cursor-not-allowed",
+              (isDownloading || isDownloadingHighlight) &&
+                "opacity-75 cursor-not-allowed",
             )}
           >
             {isDownloading || isDownloadingHighlight ? (

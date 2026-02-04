@@ -7,6 +7,7 @@ import type {
 
 const API_BASE_URL = "/api";
 
+// 계약서 업로드
 export const uploadContract = async (
   file: File,
 ): Promise<ContractUploadResponse> => {
@@ -27,6 +28,7 @@ export const uploadContract = async (
   return response.data.data;
 };
 
+// 분석 보고서 다운로드
 export const downloadReport = async (
   contractId: string,
   accessToken: string,
@@ -44,6 +46,7 @@ export const downloadReport = async (
   return response.data;
 };
 
+// 하이라이트 보고서 다운로드
 export const downloadHighlightedReport = async (
   contractId: string,
   accessToken: string,
@@ -61,6 +64,7 @@ export const downloadHighlightedReport = async (
   return response.data;
 };
 
+// 계약서 분석 보고서 조회
 export const getContractReport = async (
   contractId: string,
   accessToken: string,
@@ -75,4 +79,21 @@ export const getContractReport = async (
   );
 
   return response.data.data;
+};
+
+// 계약서 삭제
+export const deleteContract = async (
+  contractId: string,
+  accessToken: string,
+): Promise<ApiResponse<object>> => {
+  const response = await axios.delete<ApiResponse<object>>(
+    `${API_BASE_URL}/contracts/${contractId}`,
+    {
+      headers: {
+        "X-ACCESS-TOKEN": accessToken,
+      },
+    },
+  );
+
+  return response.data;
 };

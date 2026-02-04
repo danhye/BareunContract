@@ -11,6 +11,7 @@ import {
   Lightbulb,
 } from "lucide-react";
 import { useModalStore } from "../../store/useModalStore";
+import { cn } from "../../lib/utils";
 
 const GlobalModal = () => {
   const { isOpen, options, closeModal } = useModalStore();
@@ -48,19 +49,19 @@ const GlobalModal = () => {
   const getColorClass = (color?: string) => {
     switch (color) {
       case "rose":
-        return "bg-rose-50 text-rose-600 border-rose-100";
+        return "bg-rose-50 text-rose-600 border-rose-100/60";
       case "blue":
-        return "bg-blue-50 text-blue-600 border-blue-100";
+        return "bg-blue-50 text-blue-600 border-blue-100/60";
       case "amber":
-        return "bg-amber-50 text-amber-600 border-amber-100";
+        return "bg-amber-50 text-amber-600 border-amber-100/60";
       case "emerald":
-        return "bg-emerald-50 text-emerald-600 border-emerald-100";
+        return "bg-emerald-50 text-emerald-600 border-emerald-100/60";
       case "indigo":
-        return "bg-indigo-50 text-indigo-600 border-indigo-100";
+        return "bg-indigo-50 text-indigo-600 border-indigo-100/60";
       case "slate":
-        return "bg-slate-50 text-slate-600 border-slate-100";
+        return "bg-slate-50 text-slate-600 border-slate-100/60";
       default:
-        return "bg-blue-50 text-blue-600 border-blue-100";
+        return "bg-blue-50 text-blue-600 border-blue-100/60";
     }
   };
 
@@ -88,7 +89,9 @@ const GlobalModal = () => {
             {options.type === "tip" ? (
               /* Legal Tip Modal Style */
               <div className="p-8 flex flex-col items-center text-center space-y-4">
-                <div className={`p-4 rounded-3xl border-2 ${getColorClass(options.color)}`}>
+                <div
+                  className={`p-4 rounded-3xl border-2 ${getColorClass(options.color)}`}
+                >
                   {renderTipIcon(options.icon, "w-10 h-10")}
                 </div>
 
@@ -96,7 +99,9 @@ const GlobalModal = () => {
                   <span className="text-xs font-black text-blue-600 uppercase tracking-widest">
                     Legal Research
                   </span>
-                  <h3 className="text-2xl font-black text-slate-900">{options.title}</h3>
+                  <h3 className="text-2xl font-black text-slate-900">
+                    {options.title}
+                  </h3>
                 </div>
 
                 <div className="w-full bg-slate-50 rounded-2xl p-4 text-left border border-slate-100">
@@ -114,11 +119,16 @@ const GlobalModal = () => {
 
                 <button
                   onClick={handleConfirm}
-                  className={`w-full py-4 rounded-2xl font-bold text-white transition-all active:scale-95 shadow-lg ${
+                  className={cn(
+                    "w-full py-4 rounded-2xl font-black text-white transition-all active:scale-95 shadow-lg",
                     options.isCompleted
-                      ? "bg-green-600 shadow-green-200"
-                      : "bg-slate-800 shadow-slate-200"
-                  }`}
+                      ? "bg-gradient-to-br from-emerald-400 to-emerald-500 shadow-emerald-200/50"
+                      : options.color === "rose"
+                        ? "bg-gradient-to-br from-rose-400 to-rose-500 shadow-rose-200/50"
+                        : options.color === "emerald"
+                          ? "bg-gradient-to-br from-emerald-400 to-emerald-500 shadow-emerald-200/50"
+                          : "bg-slate-900 shadow-slate-200",
+                  )}
                 >
                   {options.isCompleted
                     ? "분석 완료! 결과 확인하기"
@@ -130,40 +140,53 @@ const GlobalModal = () => {
               <>
                 <div className="p-6 pt-8 flex flex-col items-center text-center">
                   <div
-                    className={`p-4 rounded-2xl mb-4 ${options.type === "confirm" ? "bg-blue-50 text-blue-600" : "bg-orange-50 text-orange-600"}`}
+                    className={cn(
+                      "p-4 rounded-[20px] mb-5 border shadow-sm",
+                      getColorClass(
+                        options.color ||
+                          (options.type === "confirm" ? "blue" : "rose"),
+                      ),
+                    )}
                   >
                     {options.type === "confirm" ? (
-                      <HelpCircle className="w-8 h-8" />
+                      <HelpCircle className="w-7 h-7" />
                     ) : (
-                      <AlertCircle className="w-8 h-8" />
+                      <AlertCircle className="w-7 h-7" />
                     )}
                   </div>
 
                   {options.title && (
-                    <h3 className="text-xl font-bold text-slate-800 mb-2">{options.title}</h3>
+                    <h3 className="text-xl font-extrabold text-slate-900 mb-2 leading-tight">
+                      {options.title}
+                    </h3>
                   )}
 
-                  <p className="text-slate-600 leading-relaxed whitespace-pre-wrap">
+                  <p className="text-[15px] text-slate-500 font-medium leading-relaxed whitespace-pre-wrap px-2">
                     {options.message}
                   </p>
                 </div>
 
-                <div className="p-4 bg-slate-50/50 flex gap-3">
+                <div className="p-5 flex gap-3">
                   {options.type === "confirm" && (
                     <button
                       onClick={handleCancel}
-                      className="flex-1 py-3.5 px-4 rounded-2xl font-semibold text-slate-600 hover:bg-slate-100 active:bg-slate-200 transition-colors"
+                      className="flex-1 py-4 px-4 rounded-2xl font-bold text-slate-500 bg-white border border-slate-200 hover:bg-slate-50 hover:text-slate-600 transition-all active:scale-[0.98] shadow-sm"
                     >
                       {options.cancelText || "취소"}
                     </button>
                   )}
                   <button
                     onClick={handleConfirm}
-                    className={`flex-1 py-3.5 px-4 rounded-2xl font-bold text-white shadow-lg transition-all active:scale-[0.98] ${
-                      options.type === "confirm"
-                        ? "bg-blue-600 hover:bg-blue-700 shadow-blue-200"
-                        : "bg-slate-800 hover:bg-slate-900 shadow-slate-200"
-                    }`}
+                    className={cn(
+                      "flex-1 py-4 px-4 rounded-2xl font-bold text-white transition-all active:scale-[0.98] shadow-lg",
+                      options.color === "rose"
+                        ? "bg-rose-600 hover:bg-rose-700 shadow-rose-200/40"
+                        : options.color === "emerald"
+                          ? "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200/40"
+                          : options.color === "blue"
+                            ? "bg-blue-600 hover:bg-blue-700 shadow-blue-200/40"
+                            : "bg-slate-900 hover:bg-slate-800 shadow-slate-200/40",
+                    )}
                   >
                     {options.confirmText || "확인"}
                   </button>

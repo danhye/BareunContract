@@ -1,16 +1,59 @@
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ShieldCheck, Home, Trash2 } from "lucide-react";
+import { ShieldCheck, Trash2 } from "lucide-react";
+import { deleteContract } from "../api/contracts";
+import { useStore } from "../store/useStore";
+import { useModalStore } from "../store/useModalStore";
 
 const AnalysisComplete = () => {
   const navigate = useNavigate();
+  const { contractId, accessToken, resetAnalysisData } = useStore();
+  const { showConfirm, showAlert } = useModalStore();
 
-  const handleDestroy = () => {
-    if (window.confirm("정말로 모든 데이터를 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.")) {
-      // API call to delete logic would go here
-      alert("데이터가 안전하게 파기되었습니다.");
-      navigate("/");
+  const handleDestroy = async () => {
+    if (!contractId || !accessToken) {
+      showAlert({
+        title: "오류",
+        message: "삭제할 계약서 정보가 없습니다.",
+        color: "rose",
+      });
+      return;
     }
+
+    const deleteContractData = async () => {
+      try {
+        const res = await deleteContract(contractId, accessToken);
+        if (res.statusCode === 0) {
+          showAlert({
+            title: "파기 완료",
+            message: "데이터가 안전하게 파기되었습니다.",
+            color: "emerald",
+            onConfirm: () => {
+              resetAnalysisData();
+              navigate("/");
+            },
+          });
+        }
+      } catch (error) {
+        console.error("Delete failed:", error);
+        showAlert({
+          title: "오류",
+          message: "삭제 중 오류가 발생했습니다.",
+          color: "rose",
+        });
+      }
+    };
+
+    showConfirm({
+      title: "분석을 종료하시겠습니까?",
+      message:
+        "정말로 모든 데이터를 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.",
+      confirmText: "삭제하기",
+      cancelText: "취소하기",
+      color: "rose",
+      onConfirm: () => deleteContractData(),
+      onCancel: () => {},
+    });
   };
 
   return (
@@ -67,11 +110,16 @@ const AnalysisComplete = () => {
           <div className="flex items-start space-x-3 text-left">
             <Trash2 className="w-5 h-5 text-slate-400 mt-0.5 flex-shrink-0" />
             <div className="space-y-1">
-              <p className="text-sm font-bold text-slate-700">개인정보 자동 파기 안내</p>
+              <p className="text-sm font-bold text-slate-700">
+                개인정보 자동 파기 안내
+              </p>
               <p className="text-xs text-slate-500 leading-relaxed">
                 업로드하신 계약서와 분석 리포트는 개인정보 보호를 위해
                 <br />
-                <span className="text-blue-600 font-bold">7일 후 자동으로 영구 삭제</span>됩니다.
+                <span className="text-blue-600 font-bold">
+                  7일 후 자동으로 영구 삭제
+                </span>
+                됩니다.
                 <br />
                 즉시 삭제를 원하시면 아래 버튼을 눌러주세요.
               </p>
