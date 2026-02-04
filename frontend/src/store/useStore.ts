@@ -1,5 +1,39 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist, createJSONStorage } from "zustand/middleware";
+import CryptoJS from "crypto-js";
+
+const STORAGE_SECRET_KEY =
+  import.meta.env.VITE_STORAGE_SECRET_KEY || "bareun-gyeyak-secure-key";
+
+// Encrypted sessionStorage wrapper
+const encryptedSessionStorage = {
+  getItem: (name: string): string | null => {
+    const str = sessionStorage.getItem(name);
+    if (!str) return null;
+    try {
+      const bytes = CryptoJS.AES.decrypt(str, STORAGE_SECRET_KEY);
+      const decrypted = bytes.toString(CryptoJS.enc.Utf8);
+      return decrypted || null;
+    } catch (error) {
+      console.error("Storage decryption failed:", error);
+      return null;
+    }
+  },
+  setItem: (name: string, value: string): void => {
+    try {
+      const encrypted = CryptoJS.AES.encrypt(
+        value,
+        STORAGE_SECRET_KEY,
+      ).toString();
+      sessionStorage.setItem(name, encrypted);
+    } catch (error) {
+      console.error("Storage encryption failed:", error);
+    }
+  },
+  removeItem: (name: string): void => {
+    sessionStorage.removeItem(name);
+  },
+};
 
 interface ChatMessage {
   id: string;
@@ -76,7 +110,8 @@ export const useStore = create<AppState>()(
       pollingCount: 0,
       setPollingCount: (count) =>
         set((state) => ({
-          pollingCount: typeof count === "function" ? count(state.pollingCount) : count,
+          pollingCount:
+            typeof count === "function" ? count(state.pollingCount) : count,
         })),
 
       isHydrated: false,
@@ -95,6 +130,7 @@ export const useStore = create<AppState>()(
     }),
     {
       name: "analysis-storage",
+      storage: createJSONStorage(() => encryptedSessionStorage),
       onRehydrateStorage: () => (state) => {
         state?.setIsHydrated(true);
       },
