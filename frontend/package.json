@@ -13,8 +13,10 @@
   },
   "dependencies": {
     "@tanstack/react-query": "^5.90.19",
+    "@types/crypto-js": "^4.2.2",
     "axios": "^1.13.2",
     "clsx": "^2.1.1",
+    "crypto-js": "^4.2.0",
     "framer-motion": "^12.27.1",
     "html2canvas": "^1.4.1",
     "jspdf": "^4.0.0",
