@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { pdfjs } from "react-pdf";
 import { useStore } from "../store/useStore";
 import { useModalStore } from "../store/useModalStore";
 import { uploadContract } from "../api/contracts";
@@ -16,6 +17,7 @@ export const useContract = () => {
       showAlert({
         title: "형식 오류",
         message: "PDF 형식의 파일만 업로드 가능합니다.",
+        color: "rose",
       });
       return false;
     }
@@ -28,19 +30,45 @@ export const useContract = () => {
       showAlert({
         title: "용량 초과",
         message: "파일 용량이 너무 큽니다.\n최대 50MB까지 업로드 가능합니다.",
+        color: "rose",
       });
       return false;
     }
     return true;
   };
 
-  const handleFileSelect = (selectedFile: File) => {
+  const handleFileSelect = async (selectedFile: File) => {
     if (!validateFile(selectedFile)) return;
 
-    setFile(selectedFile);
-    setTimeout(() => {
-      navigate("/preview");
-    }, 500);
+    // 비밀번호 설정 여부 확인
+    try {
+      const data = await selectedFile.arrayBuffer();
+      const loadingTask = pdfjs.getDocument({ data });
+      await loadingTask.promise;
+
+      // 성공적으로 열리면 스토어에 저장
+      setFile(selectedFile);
+      setTimeout(() => {
+        navigate("/preview");
+      }, 500);
+    } catch (error: any) {
+      // PDF.js에서 비밀번호가 필요한 경우 PasswordException(또는 에러 코드 1)을 던짐
+      if (error.name === "PasswordException" || error.code === 1) {
+        showAlert({
+          title: "보안 오류",
+          message: "비밀번호가 설정된 PDF는 분석할 수 없습니다.",
+          color: "rose",
+        });
+        return;
+      }
+      // 그 외의 로딩 에러는 일반 형식 오류로 처리
+      console.error("PDF Load Error:", error);
+      showAlert({
+        title: "형식 오류",
+        message: "PDF 파일을 불러오는 중 오류가 발생했습니다.",
+        color: "rose",
+      });
+    }
   };
 
   const handleUpload = async () => {

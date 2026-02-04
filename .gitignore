@@ -24,5 +24,7 @@ db_data/
 qdrant_data/
 redis_data/
 
+application.yaml
+
 **/npm-debug.log
 **/yarn-error.log
