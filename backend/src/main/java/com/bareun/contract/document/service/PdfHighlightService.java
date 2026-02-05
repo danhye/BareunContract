@@ -128,7 +128,7 @@ public class PdfHighlightService {
                 });
                 highlight.setRectangle(rect);
                 highlight.setColor(
-                        new PDColor(new float[]{1, 1, 0}, PDDeviceRGB.INSTANCE)
+                        new PDColor(new float[]{1f, 0.95f, 0.6f}, PDDeviceRGB.INSTANCE)
                 );
 
                 page.getAnnotations().add(highlight);
