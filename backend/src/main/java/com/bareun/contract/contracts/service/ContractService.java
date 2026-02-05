@@ -13,6 +13,8 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import java.time.Duration;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -32,12 +34,20 @@ public class ContractService {
     private final CsvMetricsWriter csvMetricsWriter;
     private final AnalysisMessageProducer analysisMessageProducer;
     private final PayloadFileService payloadFileService;
+    private final StringRedisTemplate redisTemplate;
+
+    private static final String CANCEL_PREFIX = "analysis:cancel:";
+    private static final Duration CANCEL_TTL = Duration.ofHours(24);
 
     @Transactional
     public void saveAiAnalysisToContract(AiCallbackRequest request) {
     UUID contractUuid = UUID.fromString(request.contractId());
     Contract contract = contractRepository.findById(contractUuid)
             .orElseThrow(() -> new GlobalException(ResultCode.DOCUMENT_REPORT_NOT_FOUND));
+    if ("CANCELLED".equalsIgnoreCase(contract.getStatus())) {
+        log.info("[callback] ignored (cancelled) contractId={}", contractUuid);
+        return;
+    }
 
     JsonNode payload = request.payload();
 
@@ -73,6 +83,16 @@ finalReportMap.put(
     log.info("[callback] saved contractId={}, status=COMPLETED", contract.getId());
     logElapsedTime(contract);
 }
+
+    @Transactional
+    public void cancelContract(UUID contractId) {
+        Contract contract = contractRepository.findById(contractId)
+                .orElseThrow(() -> new GlobalException(ResultCode.DOCUMENT_REPORT_NOT_FOUND));
+        contract.setStatus("CANCELLED");
+        contractRepository.save(contract);
+        redisTemplate.opsForValue().set(CANCEL_PREFIX + contractId, "1", CANCEL_TTL);
+        log.info("[cancel] contractId={}, status=CANCELLED", contractId);
+    }
 
     @Transactional
     public void requeueFromDlq(String contractId) {

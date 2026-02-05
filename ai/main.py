@@ -13,6 +13,7 @@ import json
 import threading
 import asyncio
 import time
+import redis
 
 app = FastAPI()
 load_dotenv()
@@ -25,6 +26,14 @@ RABBIT_EXCHANGE = os.getenv("RABBITMQ_EXCHANGE", "ai.analysis.exchange")
 RABBIT_QUEUE = os.getenv("RABBITMQ_QUEUE", "ai.analysis.queue")
 RABBIT_ROUTING_KEY = os.getenv("RABBITMQ_ROUTING_KEY", "ai.analysis")
 RABBIT_ENABLED = os.getenv("RABBITMQ_ENABLED", "true").lower() == "true"
+
+REDIS_HOST = os.getenv("REDIS_HOST", "localhost")
+REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
+REDIS_DB = int(os.getenv("REDIS_DB", "0"))
+LOCK_TTL_SEC = int(os.getenv("ANALYSIS_LOCK_TTL_SEC", "3600"))
+LATEST_SENT_AT_KEY = os.getenv("LATEST_SENT_AT_KEY", "analysis:latest:sentAt")
+CANCEL_PREFIX = os.getenv("CANCEL_PREFIX", "analysis:cancel:")
+redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_DB, decode_responses=True)
 
 @app.on_event("startup")
 def start_mq_consumer() -> None:
@@ -62,6 +71,43 @@ async def analyze_text(text: str, contract_id: str) -> None:
     publish_callback(contract_id, result)
     end_ms = time.time_ns() // 1_000_000
     print(f"[AI] analysis_ms={end_ms - start_ms} contractId={contract_id}")
+
+
+def acquire_lock(contract_id: str) -> bool:
+    key = f"analysis:lock:{contract_id}"
+    return bool(redis_client.set(key, "1", nx=True, ex=LOCK_TTL_SEC))
+
+
+def release_lock(contract_id: str) -> None:
+    key = f"analysis:lock:{contract_id}"
+    try:
+        redis_client.delete(key)
+    except Exception:
+        pass
+
+
+def run_analysis_with_lock(text: str, contract_id: str) -> None:
+    try:
+        run_async(analyze_text(text, contract_id))
+    finally:
+        release_lock(contract_id)
+
+def is_stale(sent_at: int | None) -> bool:
+    if sent_at is None:
+        return False
+    try:
+        latest = redis_client.get(LATEST_SENT_AT_KEY)
+        if not latest:
+            return False
+        return int(sent_at) < int(latest)
+    except Exception:
+        return False
+
+def is_cancelled(contract_id: str) -> bool:
+    try:
+        return redis_client.get(CANCEL_PREFIX + contract_id) is not None
+    except Exception:
+        return False
 
 
 def run_async(coro) -> None:
@@ -126,8 +172,17 @@ def start_consumer() -> None:
                 text = f.read()
 
             ch.basic_ack(delivery_tag=method.delivery_tag)
+            if is_cancelled(contract_id):
+                print(f"[MQ] cancelled skipped contractId={contract_id}")
+                return
+            if is_stale(sent_at):
+                print(f"[MQ] stale skipped (latest exists) contractId={contract_id}")
+                return
+            if not acquire_lock(contract_id):
+                print(f"[MQ] duplicate skipped (lock exists) contractId={contract_id}")
+                return
             threading.Thread(
-                target=lambda: run_async(analyze_text(text, contract_id)),
+                target=lambda: run_analysis_with_lock(text, contract_id),
                 daemon=True
             ).start()
         except Exception as e:
