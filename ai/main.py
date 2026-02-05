@@ -43,7 +43,7 @@ def publish_callback(contract_id: str, results: list) -> None:
     httpx.post(
         "http://localhost:8080/api/contracts/callback",
         json=payload,
-        timeout=60.0
+        timeout=400.0
     )
 
 
@@ -98,7 +98,7 @@ def start_consumer() -> None:
         host=RABBIT_HOST,
         port=RABBIT_PORT,
         credentials=credentials,
-        heartbeat=60
+        heartbeat=300
     )
     try:
         connection = pika.BlockingConnection(params)
@@ -108,7 +108,6 @@ def start_consumer() -> None:
     channel = connection.channel()
 
     channel.exchange_declare(exchange=RABBIT_EXCHANGE, exchange_type="direct", durable=True)
-    # Queue is declared by the backend with DLQ arguments to avoid inequivalent-arg errors.
     channel.queue_bind(queue=RABBIT_QUEUE, exchange=RABBIT_EXCHANGE, routing_key=RABBIT_ROUTING_KEY)
 
     def on_message(ch, method, properties, body) -> None:
@@ -126,14 +125,24 @@ def start_consumer() -> None:
             with open(payload_path, "r", encoding="utf-8") as f:
                 text = f.read()
 
-            # Run async analysis in this consumer thread with its own loop
-            run_async(analyze_text(text, contract_id))
             ch.basic_ack(delivery_tag=method.delivery_tag)
-        except Exception:
+            threading.Thread(
+                target=lambda: run_async(analyze_text(text, contract_id)),
+                daemon=True
+            ).start()
+        except Exception as e:
+            print(f"[MQ] message 처리 실패: {e}")
+            try:
+                print(f"    payload={payload}")
+            except Exception:
+                pass
             ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
 
-    channel.basic_consume(queue=RABBIT_QUEUE, on_message_callback=on_message, auto_ack=False)
-    channel.start_consuming()
+    try:
+        channel.basic_consume(queue=RABBIT_QUEUE, on_message_callback=on_message, auto_ack=False)
+        channel.start_consuming()
+    except Exception as e:
+        print(f"[MQ] consumer stopped: {e}")
 
 
 if __name__ == "__main__":
