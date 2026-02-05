@@ -41,6 +41,7 @@ export interface ReportInfo {
 
 export interface ContractReportResponse {
   contractId: string;
+  pageNumber: number;
   status: "ANALYZING" | "COMPLETED";
   fileName: string;
   reportInfo: ReportInfo | null;

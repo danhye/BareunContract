@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -25,15 +25,44 @@ import { TIPS, LOADING_STEPS, FINAL_LOOPS } from "../constants/analysis";
 
 const AnalysisLoading = () => {
   const navigate = useNavigate();
-  const { setIsAnalyzing, contractId, accessToken, resetAnalysisData } = useStore();
-  const { isOpen: isGlobalModalOpen, showTip, showConfirm } = useModalStore();
-  const isLeavingRef = useRef(false);
-  const hasPushedRef = useRef(false);
 
-  const { analysisQuery } = useContractQueries(contractId, accessToken);
+  // 개별 selector로 변경하여 메모리 참조 및 렌더링 최적화
+  const contractId = useStore((state) => state.contractId);
+  const accessToken = useStore((state) => state.accessToken);
+  const setIsAnalyzing = useStore((state) => state.setIsAnalyzing);
+  const resetAnalysisData = useStore((state) => state.resetAnalysisData);
+
+  const { isOpen: isGlobalModalOpen, showTip, showConfirm } = useModalStore();
+
+  // 렌더링 확인용 로그
+  console.log("🔄 [AnalysisLoading] Render:", { contractId, accessToken });
+  const isLeavingRef = useRef(false);
+
+  const { analysisQuery, cancelMutation } = useContractQueries(
+    contractId,
+    accessToken,
+  );
   const analysisStatus = analysisQuery.data?.status;
   const isCompleted = analysisStatus === "COMPLETED";
   const isError = analysisQuery.isError;
+
+  // 언마운트 시 최신 값을 참조하기 위한 Ref
+  const stateRef = useRef({
+    contractId,
+    accessToken,
+    isCompleted,
+    isError,
+    isLeaving: false,
+  });
+  useEffect(() => {
+    stateRef.current = {
+      contractId,
+      accessToken,
+      isCompleted,
+      isError,
+      isLeaving: isLeavingRef.current,
+    };
+  }, [contractId, accessToken, isCompleted, isError]);
 
   const [currentTipIndex, setCurrentTipIndex] = useState(0);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
@@ -80,46 +109,195 @@ const AnalysisLoading = () => {
     };
 
     window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [isCompleted, isError]);
 
-  const handleAttemptExit = () => {
+    // [2단계] 실제 탭 닫기/새로고침 시 서버에 취소 요청 (Unload 시 keepalive 사용)
+    const handleUnload = () => {
+      // 컴포넌트 변수 대신 호출 시점의 최신 스토어 상태 사용
+      const state = useStore.getState();
+      const cid = state.contractId || contractId;
+      const token = state.accessToken || accessToken;
+
+      if (!isCompleted && !isError && cid && token) {
+        const url = `/api/contracts/${cid}/cancel`;
+        // fetch keepalive를 사용하여 탭이 닫혀도 요청이 전송되도록 함
+        fetch(url, {
+          method: "POST",
+          headers: {
+            "X-ACCESS-TOKEN": token,
+          },
+          keepalive: true,
+        });
+      }
+    };
+
+    window.addEventListener("unload", handleUnload);
+
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+      window.removeEventListener("unload", handleUnload);
+    };
+  }, [isCompleted, isError, contractId, accessToken]);
+
+  // [3단계] SPA 내비게이션으로 인한 언마운트 시 처리 (Refs 사용)
+  // React Strict Mode (Dev)에서 진입 시 바로 취소되는 것을 방지하기 위해
+  // 실제 경로가 바뀌었는지 확인하는 로직을 추가합니다.
+  useEffect(() => {
+    return () => {
+      const { isCompleted: done, isError: err, isLeaving } = stateRef.current;
+
+      // 명시적 이탈(confirm 모달)이나 완료/에러 상태가 아닐 때만 실행
+      if (!done && !err && !isLeaving) {
+        // 실제 스토어의 최종 상태를 확인하여 취소 여부 결정
+        const state = useStore.getState();
+
+        // [수정] SPA 이동 시에는 보통 pathname이 바뀌어 있습니다.
+        // Strict Mode에서의 가짜 언마운트 시에는 pathname이 여전히 /analysis-loading일 확률이 높습니다.
+        const actualPath = window.location.pathname;
+        const isActuallyNavigating = actualPath !== "/analysis-loading";
+
+        if (
+          state.isAnalyzing &&
+          state.contractId &&
+          state.accessToken &&
+          isActuallyNavigating
+        ) {
+          console.log(
+            "🏃 [AnalysisLoading] SPA 내비게이션 이탈 감지 (%s). 분석 중단 프로세스 실행",
+            actualPath,
+          );
+          fetch(`/api/contracts/${state.contractId}/cancel`, {
+            method: "POST",
+            headers: { "X-ACCESS-TOKEN": state.accessToken },
+            keepalive: true,
+          });
+          // 타임아웃 없이 즉시 상태 초기화
+          state.resetAnalysisData();
+        } else if (state.isAnalyzing && !isActuallyNavigating) {
+          console.log(
+            "🛠️ [AnalysisLoading] Strict Mode 또는 새로고침 감지. 취소 요청을 스킵합니다.",
+          );
+        }
+      }
+    };
+  }, []); // 오직 언마운트 시점에만 실행
+
+  const handleAttemptExit = useCallback(() => {
     showConfirm({
       title: "분석을 중단하시겠습니까?",
       message: "지금 페이지를 벗어나시면 분석이 중단될 수 있습니다.",
       confirmText: "계속 분석하기",
       cancelText: "페이지 이탈하기",
-      onCancel: () => {
+      onCancel: async () => {
         isLeavingRef.current = true;
-        // 분석 데이터 초기화 (백그라운드 폴링 및 알림 중단)
+
+        console.log(
+          "🛑 [AnalysisLoading] onCancel 트리거됨. 이탈 프로세스 시작",
+        );
+        localStorage.setItem(
+          "DEBUG_CANCEL_STATUS",
+          "PROCESS_STARTED_" + new Date().toISOString(),
+        );
+
+        // 서버에 분석 취소 요청 (React Query Mutation 사용)
+        if (contractId && accessToken) {
+          try {
+            console.log("📡 [AnalysisLoading] 취소 API 요청 중...", {
+              contractId,
+            });
+            localStorage.setItem(
+              "DEBUG_CANCEL_STATUS",
+              "REQUEST_SENT_" + new Date().toISOString(),
+            );
+            await cancelMutation.mutateAsync();
+            localStorage.setItem(
+              "LAST_CANCEL_SUCCESS",
+              "SUCCESS_" + contractId + "_" + new Date().toLocaleTimeString(),
+            );
+            console.log("✅ [AnalysisLoading] 취소 API 성공 응답 수신");
+            localStorage.setItem(
+              "DEBUG_CANCEL_STATUS",
+              "SUCCESS_" + new Date().toISOString(),
+            );
+          } catch (error: any) {
+            console.error("❌ [AnalysisLoading] Cancellation failed:", error);
+            localStorage.setItem(
+              "DEBUG_CANCEL_STATUS",
+              "FAILED_" +
+                (error?.message || "unknown") +
+                "_" +
+                new Date().toISOString(),
+            );
+            localStorage.setItem(
+              "LAST_CANCEL_SUCCESS",
+              "FAILED_" +
+                (error?.message || "unknown") +
+                "_" +
+                new Date().toLocaleTimeString(),
+            );
+          }
+        } else {
+          console.warn(
+            "⚠️ [AnalysisLoading] 아직 계약 ID가 생성되지 않았습니다. (업로드 중일 수 있음)",
+            { contractId, accessToken },
+          );
+          localStorage.setItem(
+            "DEBUG_CANCEL_STATUS",
+            "SKIPPED_ID_NOT_READY_" + new Date().toISOString(),
+          );
+        }
+
+        // 분석 데이터 초기화
         resetAnalysisData();
-        // 히스토리 스택 꼬임을 방지하기 위해 즉시 홈으로 이동
+
+        // [검증용] 이동 전 잠깐 멈춤 또는 로그 남김
+        console.log(
+          "🏠 [AnalysisLoading] 홈으로 이동합니다. (Home 페이지 콘솔에서 결과를 확인하세요)",
+        );
+        // 원복: 홈페이지로 이동
         window.location.replace("/");
       },
     });
-  };
+  }, [showConfirm, contractId, accessToken, cancelMutation, resetAnalysisData]);
 
+  // 팝업 핸들러의 최신 상태를 유지하기 위한 Ref
+  const exitHandlerRef = useRef(handleAttemptExit);
   useEffect(() => {
+    exitHandlerRef.current = handleAttemptExit;
+  }, [handleAttemptExit]);
+
+  const hasInitializedTrapRef = useRef(false);
+
+  // [4단계] 히스토리 트랩 (뒤로가기 방지)
+  useEffect(() => {
+    // 분석 완료/에러 시에는 트랩을 걸지 않음
     if (isCompleted || isError) return;
 
-    // 히스토리 트랩 설정 (한 번만 실행되도록 ref로 관리)
-    if (!hasPushedRef.current) {
+    // 진입 시 딱 한 번만 더미 상태를 쌓음
+    if (!hasInitializedTrapRef.current) {
+      console.log("⚓ [AnalysisLoading] 히스토리 트랩 초기 활성화");
       window.history.pushState(null, "", window.location.href);
-      hasPushedRef.current = true;
+      hasInitializedTrapRef.current = true;
     }
 
     const handlePopState = () => {
       // 명시적으로 이탈 중인 경우 트랩 무시
       if (isLeavingRef.current) return;
 
-      // 다시 더미 상태를 추가하여 현재 페이지 유지하고 모달 띄움
+      console.log("🔙 [AnalysisLoading] 뒤로가기 시도 감지. 트랩 작동.");
+      // 다시 더미 상태를 추가하여 현재 페이지 유지
       window.history.pushState(null, "", window.location.href);
-      handleAttemptExit();
+
+      // 모달을 띄울 때 약간의 지연을 주어 브라우저 이벤트 흐름과 충돌 방지
+      setTimeout(() => {
+        exitHandlerRef.current();
+      }, 50);
     };
 
     window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, [isCompleted, isError]);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+    };
+  }, [isCompleted, isError]); // 분석 상태가 COMPLETED/ERROR로 바뀔 때만 리스너 정리
 
   // 1. 체크 표시 로직 (순차적 처리)
   useEffect(() => {
@@ -223,7 +401,10 @@ const AnalysisLoading = () => {
             className="absolute z-20 flex flex-col items-center justify-center"
           >
             <div className="relative">
-              <Scan className="w-20 h-20 text-blue-600 drop-shadow-2xl" strokeWidth={2} />
+              <Scan
+                className="w-20 h-20 text-blue-600 drop-shadow-2xl"
+                strokeWidth={2}
+              />
               {/* Vertical Scanning Line */}
               <motion.div
                 animate={{
@@ -257,7 +438,10 @@ const AnalysisLoading = () => {
             }}
             className="absolute z-20"
           >
-            <Search className="w-20 h-20 text-purple-600 drop-shadow-2xl" strokeWidth={2} />
+            <Search
+              className="w-20 h-20 text-purple-600 drop-shadow-2xl"
+              strokeWidth={2}
+            />
           </motion.div>
         );
       case 2: // 법률 AI 분석 (BrainCircuit + Pulse + Orbit)
@@ -270,7 +454,10 @@ const AnalysisLoading = () => {
             className="absolute z-20 flex items-center justify-center"
           >
             <div className="relative">
-              <BrainCircuit className="w-20 h-20 text-indigo-600 drop-shadow-2xl" strokeWidth={2} />
+              <BrainCircuit
+                className="w-20 h-20 text-indigo-600 drop-shadow-2xl"
+                strokeWidth={2}
+              />
               {/* Pulsing ring */}
               <motion.div
                 animate={{
@@ -307,7 +494,10 @@ const AnalysisLoading = () => {
             className="absolute z-20"
           >
             <div className="relative">
-              <FileText className="w-20 h-20 text-slate-600 drop-shadow-2xl" strokeWidth={2} />
+              <FileText
+                className="w-20 h-20 text-slate-600 drop-shadow-2xl"
+                strokeWidth={2}
+              />
               <motion.div
                 animate={{
                   opacity: [0, 1, 0],
@@ -333,7 +523,10 @@ const AnalysisLoading = () => {
             className="absolute z-20 flex items-center justify-center"
           >
             <div className="relative">
-              <PenTool className="w-20 h-20 text-emerald-600 drop-shadow-2xl" strokeWidth={2} />
+              <PenTool
+                className="w-20 h-20 text-emerald-600 drop-shadow-2xl"
+                strokeWidth={2}
+              />
               <motion.div
                 animate={{
                   rotate: [-5, 5, -5],
@@ -364,7 +557,10 @@ const AnalysisLoading = () => {
 
       <div className="relative z-10 w-full h-full px-6 flex flex-col justify-between items-center py-12">
         {isError ? (
-          <AnalysisError onHome={() => navigate("/")} onRetry={() => analysisQuery.refetch()} />
+          <AnalysisError
+            onHome={() => navigate("/")}
+            onRetry={() => analysisQuery.refetch()}
+          />
         ) : (
           /* Normal Loading / Completed State */
           <div className="flex-1 w-full flex flex-col items-center justify-center space-y-2">
@@ -603,7 +799,9 @@ const AnalysisLoading = () => {
                   key={idx}
                   onClick={() => setCurrentTipIndex(idx)}
                   className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer hover:bg-slate-400 ${
-                    idx === currentTipIndex ? "w-4 bg-slate-800" : "w-1.5 bg-slate-100"
+                    idx === currentTipIndex
+                      ? "w-4 bg-slate-800"
+                      : "w-1.5 bg-slate-100"
                   }`}
                 />
               ))}

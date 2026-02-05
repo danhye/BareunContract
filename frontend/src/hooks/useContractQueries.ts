@@ -1,8 +1,16 @@
-import { useQuery } from "@tanstack/react-query";
-import { downloadHighlightedReport, getContractReport } from "../api/contracts";
+import { useMemo } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  downloadHighlightedReport,
+  getContractReport,
+  cancelAnalysis,
+} from "../api/contracts";
 import { useStore } from "../store/useStore";
 
-export const useContractQueries = (contractId: string | null, accessToken: string | null) => {
+export const useContractQueries = (
+  contractId: string | null,
+  accessToken: string | null,
+) => {
   const { pollingCount, setPollingCount, isHydrated, isAnalyzing } = useStore();
   const MAX_POLLING = 20;
 
@@ -71,8 +79,47 @@ export const useContractQueries = (contractId: string | null, accessToken: strin
       if (!contractId || !accessToken) throw new Error("Missing credentials");
       return downloadHighlightedReport(contractId, accessToken);
     },
-    enabled: !!contractId && !!accessToken && analysisQuery.data?.status === "COMPLETED",
+    enabled:
+      !!contractId &&
+      !!accessToken &&
+      analysisQuery.data?.status === "COMPLETED",
   });
 
-  return { analysisQuery, highlightQuery };
+  // 3. 분석 취소 Mutation
+  const queryClient = useQueryClient();
+  const cancelMutation = useMutation({
+    mutationFn: () => {
+      // 컴포넌트 클로저에 있는 값 대신, 호출 시점의 가장 신선한 store 상태를 가져옴
+      const state = useStore.getState();
+      const cid = state.contractId || contractId;
+      const token = state.accessToken || accessToken;
+
+      if (!cid || !token) {
+        console.error("❌ [Mutation] 취소 시도 중 ID 또는 토큰이 없음", {
+          cid,
+          token,
+        });
+        throw new Error("Missing credentials");
+      }
+
+      console.log("📡 [Mutation] API 요청 시작 ID:", cid);
+      return cancelAnalysis(cid, token);
+    },
+    onSuccess: () => {
+      // 취소 성공 시 관련 쿼리 무효화 또는 데이터 캐시 삭제
+      queryClient.invalidateQueries({
+        queryKey: ["analysisReport", contractId],
+      });
+      console.log("Analysis cancelled successfully");
+    },
+  });
+
+  return useMemo(
+    () => ({
+      analysisQuery,
+      highlightQuery,
+      cancelMutation,
+    }),
+    [analysisQuery, highlightQuery, cancelMutation],
+  );
 };

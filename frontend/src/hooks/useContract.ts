@@ -85,6 +85,7 @@ export const useContract = () => {
 
       // API 요청
       const response = await uploadContract(file);
+      console.log("Upload Response:", response);
 
       // 성공 시 스토어에 저장
       setContractId(response.contractId);

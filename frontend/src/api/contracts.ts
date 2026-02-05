@@ -97,3 +97,20 @@ export const deleteContract = async (
 
   return response.data;
 };
+
+export const cancelAnalysis = async (
+  contractId: string,
+  accessToken: string,
+): Promise<ApiResponse<object>> => {
+  const response = await axios.post<ApiResponse<object>>(
+    `${API_BASE_URL}/contracts/${contractId}/cancel`,
+    {},
+    {
+      headers: {
+        "X-ACCESS-TOKEN": accessToken,
+      },
+    },
+  );
+
+  return response.data;
+};

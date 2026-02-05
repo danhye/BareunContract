@@ -347,7 +347,7 @@ export const handlers = [
     const count = (analysisStatusMap.get(contractId) || 0) + 1;
     analysisStatusMap.set(contractId, count);
 
-    if (count < 3) {
+    if (count < 14) {
       return HttpResponse.json({
         statusCode: 200,
         message: "분석 중",
@@ -373,65 +373,127 @@ export const handlers = [
   }),
 
   // 계약서 즉시 삭제
-  http.delete(
-    "/api/contractㅏㅓㅓs/:contractId",
+  http.delete("/api/contracts/:contractId", async ({ request, params }) => {
+    const { contractId } = params as { contractId: string };
+    const accessToken = request.headers.get("X-ACCESS-TOKEN");
+
+    // 400 Bad Request: 잘못된 삭제 요청
+    if (contractId === "c_error_400" || !accessToken) {
+      return HttpResponse.json(
+        {
+          errorCode: "UNAUTHORIZED",
+          message: "인증 토큰이 누락되었습니다.",
+          data: null,
+        },
+        { status: 400 },
+      );
+    }
+
+    // 401 Unauthorized: 접근 토큰 오류
+    if (contractId === "c_error_401" || !accessToken) {
+      return HttpResponse.json(
+        {
+          errorCode: "UNAUTHORIZED",
+          message: "인증 토큰이 누락되었습니다.",
+          data: null,
+        },
+        { status: 401 },
+      );
+    }
+
+    // 404 Not Found: 계약서 없음 / 만료
+    if (contractId === "c_error_404") {
+      return HttpResponse.json(
+        {
+          statusCode: "CONTRACT_NOT_FOUND",
+          message: "계약서가 없거나 만료되었습니다.",
+          data: null,
+        },
+        { status: 404 },
+      );
+    }
+
+    // 500 Internal Server Error: 서버 내부 오류 발생
+    if (contractId === "c_error_500") {
+      return HttpResponse.json(
+        {
+          errorCode: "INTERNAL_SERVER_ERROR",
+          message: "서버 내부 오류가 발생했습니다.\n잠시 후 다시 시도해주세요.",
+          data: null,
+        },
+        { status: 500 },
+      );
+    }
+
+    return HttpResponse.json({
+      statusCode: 0,
+      message: "정상 처리 되었습니다.",
+      data: {},
+    });
+  }),
+
+  // 분석 취소
+  http.post(
+    "/api/contracts/:contractId/cancel",
     async ({ request, params }) => {
       const { contractId } = params as { contractId: string };
       const accessToken = request.headers.get("X-ACCESS-TOKEN");
 
-      // 400 Bad Request: 잘못된 삭제 요청
-      if (contractId === "c_error_400" || !accessToken) {
+      if (!accessToken || contractId === "c_error_401") {
         return HttpResponse.json(
           {
-            errorCode: "UNAUTHORIZED",
-            message: "인증 토큰이 누락되었습니다.",
-            data: null,
+            status_code: 403,
+            errorCode: "FORBIDDEN",
+            message: "본인의 작업이 아님",
+            path: `/api/contracts/${contractId}/cancel`,
+            timestamp: new Date().toISOString(),
+          },
+          { status: 403 },
+        );
+      }
+
+      if (contractId === "c_error_400") {
+        return HttpResponse.json(
+          {
+            status_code: 400,
+            errorCode: "INVALID_ID",
+            message: "잘못된 형식의 ID",
+            path: `/api/contracts/${contractId}/cancel`,
+            timestamp: new Date().toISOString(),
           },
           { status: 400 },
         );
       }
 
-      // 401 Unauthorized: 접근 토큰 오류
-      if (contractId === "c_error_401" || !accessToken) {
-        return HttpResponse.json(
-          {
-            errorCode: "UNAUTHORIZED",
-            message: "인증 토큰이 누락되었습니다.",
-            data: null,
-          },
-          { status: 401 },
-        );
-      }
-
-      // 404 Not Found: 계약서 없음 / 만료
       if (contractId === "c_error_404") {
         return HttpResponse.json(
           {
-            statusCode: "CONTRACT_NOT_FOUND",
-            message: "계약서가 없거나 만료되었습니다.",
-            data: null,
+            status_code: 404,
+            errorCode: "NOT_FOUND",
+            message: "존재하지 않는 작업 ID",
+            path: `/api/contracts/${contractId}/cancel`,
+            timestamp: new Date().toISOString(),
           },
           { status: 404 },
         );
       }
 
-      // 500 Internal Server Error: 서버 내부 오류 발생
       if (contractId === "c_error_500") {
         return HttpResponse.json(
           {
+            status_code: 500,
             errorCode: "INTERNAL_SERVER_ERROR",
-            message:
-              "서버 내부 오류가 발생했습니다.\n잠시 후 다시 시도해주세요.",
-            data: null,
+            message: "서버 내부 오류 발생",
+            path: `/api/contracts/${contractId}/cancel`,
+            timestamp: new Date().toISOString(),
           },
           { status: 500 },
         );
       }
 
+      console.info(`[MSW] 분석 취소 요청 수신 - ID: ${contractId}`);
       return HttpResponse.json({
-        statusCode: 0,
-        message: "정상 처리 되었습니다.",
-        data: {},
+        status: "success",
       });
     },
   ),

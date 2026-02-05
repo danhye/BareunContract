@@ -8,6 +8,20 @@ import { cn } from "../lib/utils";
 const Home = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
+
+  // [검증용] 이전 분석 취소 결과 확인 로그
+  useEffect(() => {
+    const lastCancel = localStorage.getItem("LAST_CANCEL_SUCCESS");
+    if (lastCancel) {
+      console.log(
+        "%c🛡️ [시스템] 이전 분석 취소 기록 발견!",
+        "color: white; background: #2563eb; padding: 4px 8px; border-radius: 4px; font-weight: bold;",
+      );
+      console.log(`📍 결과: ${lastCancel}`);
+      // 확인 후 삭제 (원하시면 주석 처리하여 유지 가능)
+      // localStorage.removeItem("LAST_CANCEL_SUCCESS");
+    }
+  }, []);
   const { file, handleFileSelect } = useContract();
   const { resetAnalysisData } = useStore();
   const [isDragging, setIsDragging] = useState(false);
@@ -57,7 +71,9 @@ const Home = () => {
             <div className="bg-green-100 p-6 rounded-full inline-flex mb-4">
               <ShieldCheck className="w-10 h-10 text-green-600" />
             </div>
-            <h3 className="text-xl font-bold text-slate-900 mb-1">파일이 준비되었습니다</h3>
+            <h3 className="text-xl font-bold text-slate-900 mb-1">
+              파일이 준비되었습니다
+            </h3>
             <p className="text-slate-500 text-sm mb-6 max-w-[200px] mx-auto truncate font-medium bg-slate-100 px-3 py-1 rounded-full">
               {file.name}
             </p>
@@ -104,7 +120,9 @@ const Home = () => {
             <div className="bg-blue-100 p-6 rounded-full mb-6 group-hover:scale-110 transition-transform duration-300">
               <FileText className="w-10 h-10 text-blue-600" />
             </div>
-            <h3 className="text-xl font-bold text-slate-900 mb-2">분석할 계약서 선택</h3>
+            <h3 className="text-xl font-bold text-slate-900 mb-2">
+              분석할 계약서 선택
+            </h3>
             <p className="text-slate-500 text-sm leading-relaxed">
               PDF 형식의 파일을 여기에 <br />
               끌어다 놓거나 클릭해서 업로드하세요
@@ -125,7 +143,9 @@ const Home = () => {
 
       {/* Features Grid */}
       <section className="space-y-4 pb-6">
-        <h3 className="text-lg font-bold text-slate-800 px-1">안심 계약 솔루션</h3>
+        <h3 className="text-lg font-bold text-slate-800 px-1">
+          안심 계약 솔루션
+        </h3>
         <div className="grid gap-4">
           {/* Feature 1 */}
           <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm flex items-start space-x-4">
