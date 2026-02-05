@@ -26,8 +26,7 @@ public class PdfExtractor {
     private final TableExtractor tableExtractor;
     private final MaskingProcessor maskingProcessor;
 
-
-    private static final Pattern PATTERN_ARTICLE = Pattern.compile("^\\s*제\\s*\\d+\\s*조(\\s*\\(.*\\))?\\s*$");
+    private static final Pattern PATTERN_ARTICLE = Pattern.compile("^\\s*제\\s*(\\d+)\\s*조(?:\\s*\\(([^)]*)\\)|\\s*\\[([^]]*)\\])?\\s*$");
     private static final Pattern PATTERN_PARA = Pattern.compile("^\\s*([\\u2460-\\u2473])\\s*.*$");
     private static final Pattern PATTERN_PAGE_NO = Pattern.compile("^\\s*-?\\s*\\d+\\s*-\\s*$");
 
@@ -68,7 +67,6 @@ public class PdfExtractor {
                     flow.add(new LineBox(hit.page(), hit.x(), hit.y(), hit.w(), hit.h(), tableText));
                     visitedTables.add(hit);
                 }
-                // Skip text lines inside table region to avoid noise/duplication.
                 continue;
             }
 
@@ -80,6 +78,7 @@ public class PdfExtractor {
     private List<AnalysisData> chunking(List<LineBox> flow, Contract contract) {
         List<AnalysisData> chunks = new ArrayList<>();
         String currentArt = "본문";
+        String currentPara = null;
         List<LineBox> buffer = new ArrayList<>();
         int order = 0;
 
@@ -94,27 +93,30 @@ public class PdfExtractor {
                 continue;
             }
 
-            if (PATTERN_ARTICLE.matcher(text).find()) {
+            var articleMatcher = PATTERN_ARTICLE.matcher(text);
+            if (articleMatcher.find()) {
                 if (!buffer.isEmpty()) {
-                    chunks.add(mapToEntity(currentArt, buffer, contract, order++));
+                    chunks.add(mapToEntity(buildLabel(currentArt, currentPara), buffer, contract, order++));
                     buffer.clear();
                 }
-                currentArt = text;
+                currentArt = buildArticleLabel(articleMatcher);
+                currentPara = null;
                 continue;
             }
 
             if (!isTableLine && PATTERN_PARA.matcher(text).find()) {
                 if (!buffer.isEmpty()) {
-                    chunks.add(mapToEntity(currentArt, buffer, contract, order++));
+                    chunks.add(mapToEntity(buildLabel(currentArt, currentPara), buffer, contract, order++));
                     buffer.clear();
                 }
+                currentPara = extractParaLabel(text);
             }
 
             buffer.add(lb);
         }
 
         if (!buffer.isEmpty()) {
-            chunks.add(mapToEntity(currentArt, buffer, contract, order++));
+            chunks.add(mapToEntity(buildLabel(currentArt, currentPara), buffer, contract, order++));
         }
 
         return chunks;
@@ -126,7 +128,7 @@ public class PdfExtractor {
         }
 
         String compact = text.replaceAll("[\\s()]", "");
-        return compact.contains("본인은본페이지의내용에대한")
+        return compact.contains("본인은본페이지의내용")
                 && compact.contains("완전히이해하였음");
     }
 
@@ -136,7 +138,6 @@ public class PdfExtractor {
                 .filter(t -> !t.trim().isEmpty())
                 .filter(t -> !isNoiseLine(t))
                 .collect(Collectors.joining(" "));
-        // Normalize excessive whitespace to a single space.
         rawContent = rawContent.replaceAll("\\s+", " ").trim();
         String maskedContent = maskingProcessor.mask(rawContent);
 
@@ -160,5 +161,31 @@ public class PdfExtractor {
                         .toList())
                 .build();
     }
-}
 
+    private String buildLabel(String article, String para) {
+        if (para == null || para.isBlank()) {
+            return article;
+        }
+        return article + " " + para;
+    }
+
+    private String extractParaLabel(String text) {
+        var matcher = PATTERN_PARA.matcher(text);
+        if (matcher.find() && matcher.groupCount() >= 1) {
+            return matcher.group(1);
+        }
+        return null;
+    }
+
+    private String buildArticleLabel(java.util.regex.Matcher matcher) {
+        String number = matcher.group(1);
+        String parenTitle = matcher.group(2);
+        String bracketTitle = matcher.group(3);
+        String label = "제" + number + "조";
+        String title = (bracketTitle != null && !bracketTitle.isBlank()) ? bracketTitle : parenTitle;
+        if (title != null && !title.isBlank()) {
+            label += " [" + title.trim() + "]";
+        }
+        return label;
+    }
+}

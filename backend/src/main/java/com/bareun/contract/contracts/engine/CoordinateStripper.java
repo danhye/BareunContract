@@ -22,7 +22,7 @@ public class CoordinateStripper extends PDFTextStripper {
 
     public List<LineBox> extractLines(int pageNo) {
         if (characters.isEmpty()) return Collections.emptyList();
-        outLines.clear(); // reset per page to avoid duplicates across pages
+        outLines.clear();
 
         characters.sort(Comparator.comparingDouble(TextPosition::getYDirAdj));
 
