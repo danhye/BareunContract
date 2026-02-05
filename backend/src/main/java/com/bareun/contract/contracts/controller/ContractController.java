@@ -16,6 +16,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.UUID;
+
 @RestController
 @RequestMapping("/api/contracts")
 @Slf4j
@@ -101,6 +103,15 @@ public class ContractController {
             @PathVariable String contractId
     ) {
         contractService.requeueFromDlq(contractId);
+        return ResponseEntity.status(ResultCode.SUCCESS.getStatus())
+                .body(new CommonResponse<>(ResultCode.SUCCESS));
+    }
+
+    @PostMapping("/{contractId}/cancel")
+    public ResponseEntity<CommonResponse<Void>> cancel(
+            @PathVariable UUID contractId
+    ) {
+        contractService.cancelContract(contractId);
         return ResponseEntity.status(ResultCode.SUCCESS.getStatus())
                 .body(new CommonResponse<>(ResultCode.SUCCESS));
     }

@@ -53,6 +53,7 @@ public class ContractUploadService {
     private final AnalysisMessageProducer analysisMessageProducer;
     private final PayloadFileService payloadFileService;
     private final DirectAiClientService directAiClientService;
+    private final AnalysisJobRegistry analysisJobRegistry;
 
     @Value("${app.ai.mode:mq}")
     private String aiMode;
@@ -107,7 +108,9 @@ public class ContractUploadService {
 
             analysisDataRepository.saveAll(extractedChunks);
             String payloadPath = payloadFileService.writePayload(contractId, extractedChunks);
-            AnalysisRequestMessage message = new AnalysisRequestMessage(contractId, filename, payloadPath, System.currentTimeMillis());
+            long sentAt = System.currentTimeMillis();
+            AnalysisRequestMessage message = new AnalysisRequestMessage(contractId, filename, payloadPath, sentAt);
+            analysisJobRegistry.markLatest(contractId, sentAt);
             Runnable sendTask = () -> {
                 if ("direct".equalsIgnoreCase(aiMode)) {
                     directAiClientService.send(contractId, payloadPath);

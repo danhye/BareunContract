@@ -7,3 +7,4 @@ tqdm
 openai
 python-multipart
 pika
+redis
