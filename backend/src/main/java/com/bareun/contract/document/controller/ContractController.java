@@ -104,6 +104,13 @@ public class ContractController {
                         AnalysisData::getContent,
                         (a, b) -> a
                 ));
+        Map<UUID, Integer> pageByCid = rows.stream()
+                .filter(r -> r.getChunkId() != null)
+                .collect(Collectors.toMap(
+                        AnalysisData::getChunkId,
+                        AnalysisData::getPageNo,
+                        (a, b) -> a
+                ));
 
         String analysisDate = rows.stream()
                 .map(AnalysisData::getUpdatedAt)
@@ -113,7 +120,7 @@ public class ContractController {
                 .orElse(null);
 
         // JSON + content 매핑 
-        ParsedAiResult parsed = parseAiResult(root, contentByCid);
+        ParsedAiResult parsed = parseAiResult(root, contentByCid, pageByCid);
 
         ContractReportResponseDto response = new ContractReportResponseDto(
                 contractId,
@@ -153,7 +160,7 @@ public class ContractController {
     }
 
     // 응답 DTO 생성
-    private ParsedAiResult parseAiResult(JsonNode root, Map<UUID, String> contentByCid) {
+    private ParsedAiResult parseAiResult(JsonNode root, Map<UUID, String> contentByCid, Map<UUID, Integer> pageByCid) {
 
         // results
         List<AnalysisResultResponseDto> results = new ArrayList<>();
@@ -164,8 +171,10 @@ public class ContractController {
                 UUID cid = uuidOrNull(n.get("cid"));
                 String text = (cid == null) ? null : contentByCid.get(cid); 
 
+                Integer pageNumber = (cid == null) ? null : pageByCid.get(cid);
                 results.add(new AnalysisResultResponseDto(
                         cid,
+                        pageNumber,
                         textOrNull(n.get("tag")),
                         textOrNull(n.get("tagName")),
                         text,
