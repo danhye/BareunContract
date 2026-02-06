@@ -21,6 +21,7 @@ export interface ApiError {
 
 export interface AnalysisResultItem {
   cid: string;
+  pageNumber?: number;
   tag: string;
   tagName: string;
   text: string;
@@ -41,6 +42,7 @@ export interface ReportInfo {
 
 export interface ContractReportResponse {
   contractId: string;
+  pageNumber: number;
   status: "ANALYZING" | "COMPLETED";
   fileName: string;
   reportInfo: ReportInfo | null;

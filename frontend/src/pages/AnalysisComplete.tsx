@@ -143,7 +143,7 @@ const AnalysisComplete = () => {
 
           <button
             onClick={() => navigate("/")}
-            className="w-full bg-blue-600 text-white py-4 rounded-xl font-bold text-lg shadow-lg shadow-blue-900/20 hover:bg-blue-700 transition-colors flex items-center justify-center space-x-2"
+            className="w-full bg-slate-900 text-white py-4 rounded-xl font-bold text-lg shadow-lg shadow-slate-200 hover:bg-black transition-colors flex items-center justify-center space-x-2"
           >
             <span>홈으로 돌아가기</span>
           </button>

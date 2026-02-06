@@ -48,9 +48,6 @@ export const useContract = () => {
 
       // 성공적으로 열리면 스토어에 저장
       setFile(selectedFile);
-      setTimeout(() => {
-        navigate("/preview");
-      }, 500);
     } catch (error: any) {
       // PDF.js에서 비밀번호가 필요한 경우 PasswordException(또는 에러 코드 1)을 던짐
       if (error.name === "PasswordException" || error.code === 1) {
