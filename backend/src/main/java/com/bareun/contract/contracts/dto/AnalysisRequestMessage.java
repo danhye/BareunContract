@@ -6,5 +6,6 @@ public record AnalysisRequestMessage(
         UUID contractId,
         String filename,
         String payloadPath,
-        long sentAt
+        long sentAt,
+        String aiToken
 ) {}
