@@ -11,6 +11,7 @@ export const MOCK_ANALYSIS_REPORT = {
   results: [
     {
       cid: "uuid-chunk-012",
+      pageNumber: 2,
       tag: "interior",
       tagName: "점포환경개선",
       text: "제 5조 가맹본부는 점포의 인테리어 시공 시 특정 업체를 지정할 수 있다.",
@@ -22,6 +23,7 @@ export const MOCK_ANALYSIS_REPORT = {
     },
     {
       cid: "uuid-chunk-013",
+      pageNumber: 3,
       tag: "supply",
       tagName: "필수품목",
       text: "제 12조 가맹점주는 주방 세제 및 소모품 일체를 본사가 지정한 공급업체로부터만 구매해야 한다.",
@@ -33,6 +35,7 @@ export const MOCK_ANALYSIS_REPORT = {
     },
     {
       cid: "uuid-chunk-014",
+      pageNumber: 3,
       tag: "termination",
       tagName: "계약해지",
       text: "제 25조 가맹점주가 본사의 운영 방침에 1회 위반 시 본사는 즉시 계약을 해지할 수 있다.",
@@ -44,6 +47,7 @@ export const MOCK_ANALYSIS_REPORT = {
     },
     {
       cid: "uuid-chunk-015",
+      pageNumber: 5,
       tag: "fee",
       tagName: "광고비",
       text: "제 18조 본사가 진행하는 모든 광고 및 판촉 행사의 비용은 가맹점주가 100% 부담한다.",
@@ -55,6 +59,7 @@ export const MOCK_ANALYSIS_REPORT = {
     },
     {
       cid: "uuid-chunk-016",
+      pageNumber: 6,
       tag: "delivery",
       tagName: "영업지역",
       text: "제 30조 본사는 가맹점의 영업지역 내에서도 직영점을 개설하거나 다른 가맹점의 배달 영업을 허용할 수 있다.",

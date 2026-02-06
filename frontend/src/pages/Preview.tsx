@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Document, Page, pdfjs } from "react-pdf";
 import { ChevronRight, Check, FileText, ChevronLeft } from "lucide-react";
 import { useContract } from "../hooks/useContract";
+import StepIndicator from "../components/common/StepIndicator";
 import { motion, AnimatePresence } from "framer-motion";
 import DocumentSkeleton from "../components/common/DocumentSkeleton";
 import "react-pdf/dist/Page/AnnotationLayer.css";
@@ -66,14 +67,21 @@ const Preview = () => {
   }
 
   return (
-    <div className="h-full relative flex flex-col overflow-hidden">
+    <div className="h-full relative flex flex-col overflow-y-auto scrollbar-hide bg-white">
+      <StepIndicator
+        currentStep={2}
+        totalSteps={5}
+        labels={["등록", "미리보기", "분석", "결과", "완료"]}
+      />
       {/* PDF Viewer Area */}
       <div
-        className="flex-1 overflow-auto scrollbar-hide flex items-center justify-center pt-4 pb-32 px-4"
+        className="flex-1 shrink-0 flex items-center justify-center pt-4 pb-32 px-4 mt-2"
         ref={(el) => {
           if (el) {
-            if (el.clientWidth !== containerWidth) setContainerWidth(el.clientWidth);
-            if (el.clientHeight !== containerHeight) setContainerHeight(el.clientHeight);
+            if (el.clientWidth !== containerWidth)
+              setContainerWidth(el.clientWidth);
+            if (el.clientHeight !== containerHeight)
+              setContainerHeight(el.clientHeight);
           }
         }}
       >
@@ -102,7 +110,9 @@ const Preview = () => {
             <motion.div
               animate={{ opacity: isPageRendered ? 1 : 0 }}
               transition={{ duration: 0.4 }}
-              className={isPageRendered ? "relative z-0" : "absolute inset-0 invisible"}
+              className={
+                isPageRendered ? "relative z-0" : "absolute inset-0 invisible"
+              }
             >
               <Document
                 file={file}
@@ -135,38 +145,44 @@ const Preview = () => {
       </div>
 
       {/* Bottom Controls Layer - Absolute position within mobile frame */}
-      <div className="absolute bottom-0 left-0 right-0 z-50 pointer-events-none">
-        {/* Page Controls - Floating above button */}
-        <div className="flex justify-center mb-4 pointer-events-auto">
-          <div className="flex items-center bg-white/90 backdrop-blur-md px-4 py-2 rounded-full shadow-lg border border-slate-200 space-x-4">
+      <div className="absolute bottom-0 left-0 right-0 z-50 pointer-events-auto bg-white/90 backdrop-blur-md border-t border-slate-200 px-4 py-4 shadow-[0_-10px_20px_rgba(0,0,0,0.02)]">
+        {/* Compact Navigation Bar */}
+        <div className="flex items-center justify-center mb-2">
+          <div className="flex items-center space-x-4 bg-slate-50 px-4 py-1 rounded-full border border-slate-200/60">
             <button
               onClick={handlePrev}
               disabled={pageNumber <= 1}
-              className="p-2 text-slate-600 disabled:opacity-30 hover:bg-slate-100 rounded-full transition-colors"
+              className="p-1 text-slate-500 disabled:opacity-20 hover:text-blue-600 transition-colors"
             >
-              <ChevronLeft className="w-6 h-6" />
+              <ChevronLeft className="w-5 h-5" />
             </button>
-            <span className="text-sm font-semibold font-mono text-slate-700">
-              {pageNumber} / {numPages || "-"}
+            <span className="text-[11px] font-black font-mono text-slate-700 min-w-[36px] text-center">
+              {pageNumber} <span className="text-slate-300 mx-0.5">/</span>{" "}
+              {numPages || "-"}
             </span>
             <button
               onClick={handleNext}
               disabled={pageNumber >= numPages}
-              className="p-2 text-slate-600 disabled:opacity-30 hover:bg-slate-100 rounded-full transition-colors"
+              className="p-1 text-slate-500 disabled:opacity-20 hover:text-blue-600 transition-colors"
             >
-              <ChevronRight className="w-6 h-6" />
+              <ChevronRight className="w-5 h-5" />
             </button>
           </div>
         </div>
 
-        {/* Action Button - Fixed at bottom of the frame */}
-        <div className="bg-white border-t border-slate-200 p-4 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] pointer-events-auto">
+        {/* Action Buttons - Side by Side for Space Efficiency */}
+        <div className="flex items-center space-x-3">
+          <button
+            onClick={() => navigate("/")}
+            className="flex-1 bg-white border border-slate-200 text-slate-600 text-[16px] font-bold py-2.5 rounded-xl hover:bg-slate-50 active:scale-[0.98] transition-all"
+          >
+            이전
+          </button>
           <button
             onClick={startAnalysis}
-            className="w-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-lg font-bold py-4 rounded-2xl shadow-lg shadow-blue-500/30 flex items-center justify-center space-x-2 transition-all transform active:scale-[0.98]"
+            className="flex-[3] bg-slate-900 hover:bg-black active:scale-[0.98] text-white text-[16px] font-bold py-2.5 rounded-xl shadow-lg shadow-slate-200 transition-all text-center"
           >
-            <span>이대로 분석하기</span>
-            <Check className="w-5 h-5" />
+            이대로 분석하기
           </button>
         </div>
       </div>

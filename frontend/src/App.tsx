@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import MobileLayout from "./layout/MobileLayout";
 import Home from "./pages/Home";
+import Landing from "./pages/Landing";
 import Result from "./pages/Result";
 import Preview from "./pages/Preview";
 import AnalysisLoading from "./pages/AnalysisLoading";
@@ -30,7 +31,8 @@ function App() {
         <GlobalModal />
         <Routes>
           <Route path="/" element={<MobileLayout />}>
-            <Route index element={<Home />} />
+            <Route index element={<Landing />} />
+            <Route path="upload" element={<Home />} />
             <Route path="result" element={<Result />} />
             <Route path="preview" element={<Preview />} />
             <Route path="analysis-loading" element={<AnalysisLoading />} />

@@ -16,6 +16,7 @@ import {
   Info,
   PenTool,
   Loader2,
+  ChevronRight,
 } from "lucide-react";
 import { useStore } from "../store/useStore";
 import { useModalStore } from "../store/useModalStore";
@@ -25,15 +26,19 @@ import { TIPS, LOADING_STEPS, FINAL_LOOPS } from "../constants/analysis";
 
 const AnalysisLoading = () => {
   const navigate = useNavigate();
-  const { setIsAnalyzing, contractId, accessToken, resetAnalysisData } = useStore();
+  const { setIsAnalyzing, contractId, accessToken, resetAnalysisData } =
+    useStore();
   const { isOpen: isGlobalModalOpen, showTip, showConfirm } = useModalStore();
   const isLeavingRef = useRef(false);
   const hasPushedRef = useRef(false);
 
   const { analysisQuery } = useContractQueries(contractId, accessToken);
-  const analysisStatus = analysisQuery.data?.status;
-  const isCompleted = analysisStatus === "COMPLETED";
-  const isError = analysisQuery.isError;
+  const searchParams = new URLSearchParams(window.location.search);
+  const isMockMode = searchParams.get("mock") === "true";
+
+  const analysisStatus = isMockMode ? "ANALYZING" : analysisQuery.data?.status;
+  const isCompleted = !isMockMode && analysisStatus === "COMPLETED";
+  const isError = !isMockMode && analysisQuery.isError;
 
   const [currentTipIndex, setCurrentTipIndex] = useState(0);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
@@ -182,20 +187,15 @@ const AnalysisLoading = () => {
 
   const getColorClass = (color: string) => {
     switch (color) {
-      case "rose":
-        return "bg-rose-50 text-rose-600 border-rose-100";
-      case "blue":
-        return "bg-blue-50 text-blue-600 border-blue-100";
+      case "rose": // For warnings/important tips
+        return "bg-[#8e3e63] text-white border-transparent";
+      case "emerald": // For safety/security tips
+        return "bg-[#3a9691] text-white border-transparent";
       case "amber":
-        return "bg-amber-50 text-amber-600 border-amber-100";
-      case "emerald":
-        return "bg-emerald-50 text-emerald-600 border-emerald-100";
-      case "indigo":
-        return "bg-indigo-50 text-indigo-600 border-indigo-100";
-      case "slate":
-        return "bg-slate-50 text-slate-600 border-slate-100";
+        return "bg-amber-100 text-amber-600 border-amber-200";
       default:
-        return "bg-blue-50 text-blue-600 border-blue-100";
+        // Main Brand Navy
+        return "bg-[#203b6d] text-white border-transparent";
     }
   };
 
@@ -223,7 +223,10 @@ const AnalysisLoading = () => {
             className="absolute z-20 flex flex-col items-center justify-center"
           >
             <div className="relative">
-              <Scan className="w-20 h-20 text-blue-600 drop-shadow-2xl" strokeWidth={2} />
+              <Scan
+                className="w-20 h-20 text-blue-600 drop-shadow-2xl"
+                strokeWidth={2}
+              />
               {/* Vertical Scanning Line */}
               <motion.div
                 animate={{
@@ -257,7 +260,10 @@ const AnalysisLoading = () => {
             }}
             className="absolute z-20"
           >
-            <Search className="w-20 h-20 text-purple-600 drop-shadow-2xl" strokeWidth={2} />
+            <Search
+              className="w-20 h-20 text-purple-600 drop-shadow-2xl"
+              strokeWidth={2}
+            />
           </motion.div>
         );
       case 2: // 법률 AI 분석 (BrainCircuit + Pulse + Orbit)
@@ -270,7 +276,10 @@ const AnalysisLoading = () => {
             className="absolute z-20 flex items-center justify-center"
           >
             <div className="relative">
-              <BrainCircuit className="w-20 h-20 text-indigo-600 drop-shadow-2xl" strokeWidth={2} />
+              <BrainCircuit
+                className="w-20 h-20 text-indigo-600 drop-shadow-2xl"
+                strokeWidth={2}
+              />
               {/* Pulsing ring */}
               <motion.div
                 animate={{
@@ -307,7 +316,10 @@ const AnalysisLoading = () => {
             className="absolute z-20"
           >
             <div className="relative">
-              <FileText className="w-20 h-20 text-slate-600 drop-shadow-2xl" strokeWidth={2} />
+              <FileText
+                className="w-20 h-20 text-slate-600 drop-shadow-2xl"
+                strokeWidth={2}
+              />
               <motion.div
                 animate={{
                   opacity: [0, 1, 0],
@@ -333,7 +345,10 @@ const AnalysisLoading = () => {
             className="absolute z-20 flex items-center justify-center"
           >
             <div className="relative">
-              <PenTool className="w-20 h-20 text-emerald-600 drop-shadow-2xl" strokeWidth={2} />
+              <PenTool
+                className="w-20 h-20 text-emerald-600 drop-shadow-2xl"
+                strokeWidth={2}
+              />
               <motion.div
                 animate={{
                   rotate: [-5, 5, -5],
@@ -364,7 +379,10 @@ const AnalysisLoading = () => {
 
       <div className="relative z-10 w-full h-full px-6 flex flex-col justify-between items-center py-12">
         {isError ? (
-          <AnalysisError onHome={() => navigate("/")} onRetry={() => analysisQuery.refetch()} />
+          <AnalysisError
+            onHome={() => navigate("/")}
+            onRetry={() => analysisQuery.refetch()}
+          />
         ) : (
           /* Normal Loading / Completed State */
           <div className="flex-1 w-full flex flex-col items-center justify-center space-y-2">
@@ -416,36 +434,33 @@ const AnalysisLoading = () => {
 
             {/* 2 & 3. Status Group (Status Text + Checklist) */}
             <div className="flex flex-col items-center w-full space-y-1">
-              {/* 2. Main Status Text */}
-              <div className="text-center h-auto mb-5">
+              {/* 2. Status Text */}
+              <div className="text-center w-full mb-12">
                 <AnimatePresence mode="wait">
-                  {analysisStatus === "COMPLETED" ? (
+                  {isCompleted ? (
                     <motion.div
                       key="completed"
-                      initial={{ opacity: 0, y: 5 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -5 }}
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
                     >
-                      <h2 className="text-2xl font-bold text-green-600 tracking-tight">
-                        분석이 완료되었습니다!
+                      <h2 className="text-2xl font-black text-emerald-600 tracking-tight">
+                        분석이 완료되었습니다
                       </h2>
-                      <p className="text-sm text-slate-500 font-medium">
-                        잠시 후 결과 화면으로 이동합니다...
+                      <p className="text-sm text-slate-400 font-bold mt-1">
+                        결과 리포트를 준비하고 있어요
                       </p>
                     </motion.div>
                   ) : (
                     <motion.div
                       key={currentStepIndex}
-                      initial={{ opacity: 0, y: 5 }}
+                      initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -5 }}
-                      transition={{ duration: 0.3 }}
-                      className="space-y-1"
+                      className="space-y-2"
                     >
-                      <h2 className="text-2xl font-bold text-slate-800 tracking-tight leading-tight">
+                      <h2 className="text-[28px] font-black text-[#203b6d] tracking-tight leading-tight">
                         {LOADING_STEPS[currentStepIndex]}
                       </h2>
-                      <p className="text-[11px] text-slate-500 font-medium animate-pulse">
+                      <p className="text-xs text-slate-300 font-bold">
                         AI 변호사가 꼼꼼하게 살펴보고 있어요
                       </p>
                     </motion.div>
@@ -562,90 +577,76 @@ const AnalysisLoading = () => {
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="w-full max-w-sm px-4 mb-4"
+            className="w-full mb-8 px-4"
           >
-            <div className="bg-blue-50/50 backdrop-blur-sm border border-blue-100 rounded-2xl p-4 flex items-center space-x-4 shadow-sm">
-              <div className="bg-blue-100 p-2 rounded-xl">
-                <Megaphone className="w-5 h-5 text-blue-600" />
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 flex items-center space-x-4 shadow-sm">
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                <Megaphone className="w-5 h-5 text-slate-600" />
               </div>
               <div className="flex-1">
-                <p className="text-xs font-bold text-slate-800 leading-snug">
-                  알림을 허용하고 분석 결과를 받아보세요
+                <p className="text-[13px] font-black text-slate-900 leading-snug">
+                  분석 완료 알림 받기
                 </p>
-                <p className="text-[10px] text-slate-500 font-medium mt-0.5">
-                  브라우저 상단 알림 허용을 클릭해 주세요.
+                <p className="text-[11px] text-slate-400 font-bold mt-0.5">
+                  잠시 다른 일을 보셔도 알려드려요
                 </p>
               </div>
               <button
                 onClick={() => Notification.requestPermission()}
-                className="px-3 py-1.5 bg-blue-600 text-white text-[10px] font-bold rounded-lg shadow-sm hover:bg-blue-700 transition-colors"
+                className="px-4 py-2 bg-slate-900 text-white text-[11px] font-bold rounded-xl shadow-sm hover:bg-black transition-colors"
               >
-                권한 요청
+                허용
               </button>
             </div>
           </motion.div>
         )}
 
         {/* 4. Rotating Legal Tips (Improved UI) */}
-        <div className="w-full max-w-sm pb-6">
-          <div className="flex items-center justify-between mb-3 px-1">
+        <div className="w-full pb-6 px-4">
+          <div className="flex items-center justify-between mb-4 px-1">
             <div className="flex items-center space-x-2">
-              <div className="bg-amber-100 p-1 rounded-lg">
-                <Lightbulb className="w-4 h-4 text-amber-600" />
-              </div>
-              <span className="text-xs font-black text-slate-800 uppercase tracking-widest">
-                한 줄 법률 팁
+              <div className="w-1.5 h-1.5 rounded-full bg-slate-900" />
+              <span className="text-[11px] font-black text-[#203b6d] uppercase tracking-[0.2em]">
+                Legal Insights
               </span>
-            </div>
-            <div className="flex space-x-1">
-              {TIPS.map((_, idx) => (
-                <div
-                  key={idx}
-                  onClick={() => setCurrentTipIndex(idx)}
-                  className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer hover:bg-slate-400 ${
-                    idx === currentTipIndex ? "w-4 bg-slate-800" : "w-1.5 bg-slate-100"
-                  }`}
-                />
-              ))}
             </div>
           </div>
 
           <div
             onClick={handleTipClick}
-            className="relative h-44 bg-white border-2 border-slate-100 rounded-[2rem] shadow-xl shadow-slate-200/50 overflow-hidden group cursor-pointer active:scale-[0.98] transition-all hover:border-blue-200"
+            className="relative h-44 bg-white border border-slate-200 shadow-[0_15px_40px_rgba(0,0,0,0.04)] overflow-hidden group cursor-pointer active:scale-[0.99] transition-all hover:border-slate-300"
           >
             <AnimatePresence mode="wait">
               <motion.div
                 key={currentTipIndex}
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -20 }}
-                transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                className="absolute inset-0 p-6 flex flex-col justify-center"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.4 }}
+                className="absolute inset-0 p-8 flex flex-col justify-center"
               >
-                <div className="flex items-start space-x-4">
+                <div className="flex items-start space-x-5">
                   <div
-                    className={`p-3 rounded-2xl border ${getColorClass(TIPS[currentTipIndex].color)}`}
+                    className={`p-4 rounded-lg shadow-lg ${getColorClass(TIPS[currentTipIndex].color)}`}
                   >
                     {renderTipIcon(TIPS[currentTipIndex].icon, "w-6 h-6")}
                   </div>
-                  <div className="flex-1 pt-0.5">
-                    <h4 className="text-lg font-bold text-slate-900 mb-2 break-keep">
+                  <div className="flex-1 pt-1">
+                    <h4 className="text-[17px] font-black text-[#203b6d] mb-1.5 break-keep">
                       {TIPS[currentTipIndex].title}
                     </h4>
-                    <p className="text-sm text-slate-600 font-medium leading-relaxed break-keep whitespace-pre-line">
+                    <p className="text-[14px] text-slate-400 font-bold leading-relaxed line-clamp-2 break-keep">
                       {TIPS[currentTipIndex].content}
                     </p>
                   </div>
                 </div>
 
-                <div className="absolute top-5 right-7 flex items-center space-x-1.5 bg-slate-50 px-2.5 py-1.5 rounded-full border border-slate-100 shadow-sm transition-transform active:scale-90">
-                  <span className="text-[10px] font-black text-slate-500 tracking-tighter">
-                    클릭하여 자세히 보기
-                  </span>
-                  <div className="relative w-1.5 h-1.5">
-                    <div className="absolute inset-0 rounded-full bg-blue-500 animate-ping opacity-75" />
-                    <div className="relative rounded-full w-1.5 h-1.5 bg-blue-600" />
+                <div className="absolute top-5 right-7">
+                  <div className="flex items-center space-x-1.5 bg-slate-50 px-3 py-1 rounded-full border border-slate-100">
+                    <span className="text-[10px] font-black text-slate-300 tracking-tighter">
+                      DETAIL
+                    </span>
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-200" />
                   </div>
                 </div>
               </motion.div>

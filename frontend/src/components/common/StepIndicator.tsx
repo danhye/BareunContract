@@ -8,9 +8,13 @@ interface StepIndicatorProps {
   labels?: string[];
 }
 
-const StepIndicator = ({ currentStep, totalSteps, labels }: StepIndicatorProps) => {
+const StepIndicator = ({
+  currentStep,
+  totalSteps,
+  labels,
+}: StepIndicatorProps) => {
   return (
-    <div className="w-full px-6 pt-4 pb-8 bg-transparent z-10 select-none">
+    <div className="w-full px-6 pt-4 pb-6 bg-white z-10 select-none">
       <div className="relative flex items-center justify-between">
         {/* Background Grey Line */}
         <div className="absolute left-0 top-1/2 -translate-y-1/2 w-full h-[2px] bg-slate-100 rounded-full z-0" />
@@ -42,8 +46,10 @@ const StepIndicator = ({ currentStep, totalSteps, labels }: StepIndicatorProps) 
                   initial={false}
                   animate={{
                     scale: isActive ? 1.1 : 1,
-                    backgroundColor: isActive || isCompleted ? "#2563eb" : "#ffffff",
-                    borderColor: isActive || isCompleted ? "#2563eb" : "#e2e8f0",
+                    backgroundColor:
+                      isActive || isCompleted ? "#2563eb" : "#ffffff",
+                    borderColor:
+                      isActive || isCompleted ? "#2563eb" : "#e2e8f0",
                   }}
                   transition={{ duration: 0.3 }}
                   className={cn(
@@ -53,11 +59,14 @@ const StepIndicator = ({ currentStep, totalSteps, labels }: StepIndicatorProps) 
                     // Active: Add shadow/ring
                     isActive && "shadow-[0_0_0_3px_rgba(37,99,235,0.2)]",
                     // Upcoming: Empty Circle
-                    isUpcoming && "w-3 h-3 bg-white border-[2px] border-slate-200",
+                    isUpcoming &&
+                      "w-3 h-3 bg-white border-[2px] border-slate-200",
                   )}
                 >
                   {/* Check Icon for Completed */}
-                  {isCompleted && <Check className="w-2.5 h-2.5 text-white" strokeWidth={4} />}
+                  {isCompleted && (
+                    <Check className="w-2.5 h-2.5 text-white" strokeWidth={4} />
+                  )}
                 </motion.div>
               </div>
 
