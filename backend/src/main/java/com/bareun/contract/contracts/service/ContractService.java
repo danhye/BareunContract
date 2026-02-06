@@ -6,6 +6,10 @@ import com.bareun.contract.contracts.entity.Contract;
 import com.bareun.contract.contracts.repository.ContractRepository;
 import com.bareun.contract.global.exception.GlobalException;
 import com.bareun.contract.global.response.ResultCode;
+import com.bareun.contract.progress.model.ProgressChannel;
+import com.bareun.contract.progress.model.ProgressEvent;
+import com.bareun.contract.progress.service.ProgressPublisher;
+import com.bareun.contract.progress.service.AiCallbackTokenService;
 import com.bareun.contract.global.metrics.CsvMetricsWriter;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -32,6 +36,8 @@ public class ContractService {
     private final CsvMetricsWriter csvMetricsWriter;
     private final AnalysisMessageProducer analysisMessageProducer;
     private final PayloadFileService payloadFileService;
+    private final AiCallbackTokenService aiCallbackTokenService;
+
 
     @Transactional
     public void saveAiAnalysisToContract(AiCallbackRequest request) {
@@ -92,7 +98,8 @@ finalReportMap.put(
                 contractUuid,
                 contract.getName(),
                 payloadPath.toString(),
-                System.currentTimeMillis()
+                System.currentTimeMillis(),
+                aiCallbackTokenService.issue(contractUuid)
         );
         analysisMessageProducer.send(message);
         csvMetricsWriter.logEvent("dlq_requeue", contractId, System.currentTimeMillis(), System.currentTimeMillis());

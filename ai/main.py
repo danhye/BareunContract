@@ -46,20 +46,57 @@ def publish_callback(contract_id: str, results: list) -> None:
         timeout=400.0
     )
 
+def publish_progress(contract_id: str, ai_token: str, step: str, status: str, error: dict | None = None) -> None:
+    if not ai_token:
+        return
+    payload = {
+        "step": step,
+        "status": status,
+        "error": error
+    }
+    headers = {
+        "X-AI-TOKEN": ai_token,
+        "Idempotency-Key": f"{contract_id}:{step}:{status}"
+    }
+    if step == "CATEGORY_SCAN":
+        url = f"http://localhost:8080/api/contracts/{contract_id}/category-scan"
+    else:
+        url = f"http://localhost:8080/api/contracts/{contract_id}/toxic-analysis"
+    httpx.post(url, json=payload, headers=headers, timeout=30.0)
 
 class ContractRequest(BaseModel):
     input_chunks: List[Dict[str, Any]]
 
 
-async def analyze_text(text: str, contract_id: str) -> None:
+async def analyze_text(text: str, contract_id: str, ai_token: str | None) -> None:
     api_key = os.getenv("GMS_KEY")
     if not api_key:
         raise ValueError("GMS_KEY not set")
 
     start_ms = time.time_ns() // 1_000_000
-    clean_data_list = await process_contract_and_tag(text, api_key)
-    result = await analyze_contract_with_rag(clean_data_list, api_key)
-    publish_callback(contract_id, result)
+    current_step = None
+    try:
+        current_step = "CATEGORY_SCAN"
+        publish_progress(contract_id, ai_token, "CATEGORY_SCAN", "IN_PROGRESS")
+        clean_data_list = await process_contract_and_tag(text, api_key)
+        publish_progress(contract_id, ai_token, "CATEGORY_SCAN", "DONE")
+
+        current_step = "TOXIC_ANALYSIS"
+        publish_progress(contract_id, ai_token, "TOXIC_ANALYSIS", "IN_PROGRESS")
+        result = await analyze_contract_with_rag(clean_data_list, api_key)
+        publish_progress(contract_id, ai_token, "TOXIC_ANALYSIS", "DONE")
+
+        publish_callback(contract_id, result)
+    except Exception as e:
+        if current_step:
+            publish_progress(
+                contract_id,
+                ai_token,
+                current_step,
+                "FAILED",
+                {"code": "AI_FAILED", "message": str(e)}
+            )
+        raise
     end_ms = time.time_ns() // 1_000_000
     print(f"[AI] analysis_ms={end_ms - start_ms} contractId={contract_id}")
 
@@ -79,13 +116,14 @@ def run_async(coro) -> None:
 async def analyze_contract(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
-    contractId: str = Form(...)
+    contractId: str = Form(...),
+    aiToken: str = Form(None)
 ):
     try:
         content = await file.read()
         request = content.decode("utf-8")
 
-        await analyze_text(request, contractId)
+        await analyze_text(request, contractId, aiToken)
         return {"status": "success"}
 
     except Exception as e:
@@ -115,6 +153,7 @@ def start_consumer() -> None:
             payload = json.loads(body)
             contract_id = payload.get("contractId")
             payload_path = payload.get("payloadPath")
+            ai_token = payload.get("aiToken")
             sent_at = payload.get("sentAt")
             if sent_at:
                 now_ms = time.time_ns() // 1_000_000
@@ -125,6 +164,8 @@ def start_consumer() -> None:
             with open(payload_path, "r", encoding="utf-8") as f:
                 text = f.read()
 
+            # Run async analysis in this consumer thread with its own loop
+            run_async(analyze_text(text, contract_id, ai_token))
             ch.basic_ack(delivery_tag=method.delivery_tag)
             threading.Thread(
                 target=lambda: run_async(analyze_text(text, contract_id)),

@@ -6,6 +6,10 @@ import com.bareun.contract.contracts.repository.AnalysisDataRepository;
 import com.bareun.contract.contracts.repository.ContractRepository;
 import com.bareun.contract.global.exception.GlobalException;
 import com.bareun.contract.global.response.ResultCode;
+import com.bareun.contract.progress.model.ProgressChannel;
+import com.bareun.contract.progress.model.ProgressEvent;
+import com.bareun.contract.progress.repository.ProgressStateRepository;
+import com.bareun.contract.progress.service.ProgressPublisher;
 import lombok.RequiredArgsConstructor;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -31,6 +35,8 @@ public class PdfHighlightService {
 
     private final AnalysisDataRepository analysisDataRepository;
     private final ContractRepository contractRepository;
+    private final ProgressPublisher progressPublisher;
+    private final ProgressStateRepository progressStateRepository;
 
     // 업로드 저장 루트 경로
     @Value("${file.storage.base-path}")
@@ -67,6 +73,8 @@ public class PdfHighlightService {
             Contract contract,
             List<AnalysisData> analysisData
     ) throws IOException {
+        publishReportProgressStart(contractId);
+        try {
         Path contractDir = Path.of(basePath, contractId.toString());
         Files.createDirectories(contractDir);
         Path originalPath = (contract.getOriginPath() != null && !contract.getOriginPath().isBlank())
@@ -146,7 +154,58 @@ public class PdfHighlightService {
             doc.close();
         }
 
+        markReportPartDone(contractId, "HIGHLIGHT_PDF_DONE");
         return output;
+        } catch (IOException e) {
+            publishReportProgress(contractId, "FAILED", "Report generation failed");
+            throw e;
+        } catch (RuntimeException e) {
+            publishReportProgress(contractId, "FAILED", "Report generation failed");
+            throw e;
+        }
+    }
+
+    private void publishReportProgressStart(java.util.UUID contractId) {
+        String last = progressStateRepository.getLastStatus(contractId, "REPORT_GENERATING");
+        if ("DONE".equals(last) || "FAILED".equals(last)) {
+            return;
+        }
+        if (!progressStateRepository.isChanged(contractId, "REPORT_GENERATING", "IN_PROGRESS")) {
+            return;
+        }
+        progressStateRepository.setLastStatus(contractId, "REPORT_GENERATING", "IN_PROGRESS");
+        ProgressEvent event = ProgressEvent.ok(contractId.toString(), "REPORT_GENERATING", "IN_PROGRESS");
+        progressPublisher.publish(contractId, ProgressChannel.REPORT_GENERATION, event);
+    }
+
+    private void markReportPartDone(java.util.UUID contractId, String partKey) {
+        progressStateRepository.setLastStatus(contractId, partKey, "DONE");
+        String reportDone = progressStateRepository.getLastStatus(contractId, "REPORT_PDF_DONE");
+        String highlightDone = progressStateRepository.getLastStatus(contractId, "HIGHLIGHT_PDF_DONE");
+        if ("DONE".equals(reportDone) && "DONE".equals(highlightDone)) {
+            publishReportProgress(contractId, "DONE", null);
+        }
+    }
+
+    private void publishReportProgress(java.util.UUID contractId, String status, String errorMessage) {
+        String last = progressStateRepository.getLastStatus(contractId, "REPORT_GENERATING");
+        if ("DONE".equals(last) || "FAILED".equals(last)) {
+            return;
+        }
+        if (!progressStateRepository.isChanged(contractId, "REPORT_GENERATING", status)) {
+            return;
+        }
+        progressStateRepository.setLastStatus(contractId, "REPORT_GENERATING", status);
+        ProgressEvent event = "FAILED".equals(status)
+                ? ProgressEvent.fail(contractId.toString(), "REPORT_GENERATING", "REPORT_FAILED", errorMessage)
+                : ProgressEvent.ok(contractId.toString(), "REPORT_GENERATING", status);
+        progressPublisher.publish(contractId, ProgressChannel.REPORT_GENERATION, event);
+    }
+
+    public File getExistingHighlightPdf(java.util.UUID contractId) {
+        Path contractDir = Path.of(basePath, contractId.toString());
+        File f = contractDir.resolve("highlight.pdf").toFile();
+        return f.exists() ? f : null;
     }
 
     private static int toInt(Object value) {

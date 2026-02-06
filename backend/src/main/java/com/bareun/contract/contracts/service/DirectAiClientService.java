@@ -24,7 +24,7 @@ public class DirectAiClientService {
     @Value("${app.ai.direct-url:http://localhost:8000/analyze-file}")
     private String directUrl;
 
-    public void send(UUID contractId, String payloadPath) {
+    public void send(UUID contractId, String payloadPath, String aiToken) {
         File payloadFile = new File(payloadPath);
         if (!payloadFile.exists()) {
             throw new IllegalArgumentException("Payload file not found: " + payloadPath);
@@ -33,6 +33,7 @@ public class DirectAiClientService {
         MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
         body.add("file", new FileSystemResource(payloadFile));
         body.add("contractId", contractId.toString());
+        body.add("aiToken", aiToken);
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
@@ -40,7 +41,7 @@ public class DirectAiClientService {
     }
 
     @Async("taskExecutor")
-    public void sendAsync(UUID contractId, String payloadPath) {
-        send(contractId, payloadPath);
+    public void sendAsync(UUID contractId, String payloadPath, String aiToken) {
+        send(contractId, payloadPath, aiToken);
     }
 }

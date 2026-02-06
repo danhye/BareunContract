@@ -62,7 +62,8 @@ public class DlqConsumer {
                     contractId,
                     payload.filename(),
                     payload.payloadPath(),
-                    System.currentTimeMillis()
+                    System.currentTimeMillis(),
+                    payload.aiToken()
             );
             analysisMessageProducer.send(retryMessage, java.util.Map.of("x-retry-count", nextRetry));
             csvMetricsWriter.logEvent("dlq_requeue_auto", contractId.toString(), payload.sentAt(), Instant.now().toEpochMilli());

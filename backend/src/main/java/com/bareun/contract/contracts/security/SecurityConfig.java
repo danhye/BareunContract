@@ -27,9 +27,12 @@ import lombok.RequiredArgsConstructor;
 public class SecurityConfig {
 
     private final RedisContractTokenRepository tokenRepository;
+    private final com.bareun.contract.progress.repository.SseTokenRepository sseTokenRepository;
+    private final com.bareun.contract.progress.repository.AiCallbackTokenRepository aiCallbackTokenRepository;
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper,
+                                                   @org.springframework.beans.factory.annotation.Value("${app.sse.cookie.name:SSE-TOKEN}") String sseCookieName) throws Exception {
 
         // 토큰에 담긴 contractId와 요청 경로의 contractId가 같은지 확인
         var contractIdGuard = new ContractIdAuthorizationManager();
@@ -40,17 +43,35 @@ public class SecurityConfig {
         RequestMatcher downloadReportMatcher = builder.matcher(HttpMethod.GET, "/api/contracts/{contractId}/download/report");
         RequestMatcher downloadHighlightMatcher = builder.matcher(HttpMethod.GET, "/api/contracts/{contractId}/download/highlight");
         RequestMatcher deleteContractMatcher = builder.matcher(HttpMethod.DELETE, "/api/contracts/{contractId}");
+        RequestMatcher progressMatcher = builder.matcher(HttpMethod.GET, "/api/contracts/{contractId}/progress/**");
+        RequestMatcher progressTokenMatcher = builder.matcher(HttpMethod.POST, "/api/contracts/{contractId}/progress/token");
+        RequestMatcher categoryScanMatcher = builder.matcher(HttpMethod.POST, "/api/contracts/{contractId}/category-scan");
+        RequestMatcher toxicAnalysisMatcher = builder.matcher(HttpMethod.POST, "/api/contracts/{contractId}/toxic-analysis");
+        RequestMatcher aiProgressMatcher = new OrRequestMatcher(categoryScanMatcher, toxicAnalysisMatcher);
+
 
         // 보호 대상 3개를 하나로 묶어서 필터에서 사용
         RequestMatcher protectedMatcher = new OrRequestMatcher(
             reportMatcher,
             downloadReportMatcher,
             downloadHighlightMatcher,
-            deleteContractMatcher
+            deleteContractMatcher,
+            progressMatcher,
+            progressTokenMatcher,
+            categoryScanMatcher,
+            toxicAnalysisMatcher
         );
 
         // 토큰 헤더 검사 + Redis 유효성 확인
-        var accessTokenFilter = new AccessTokenAuthenticationFilter(tokenRepository, protectedMatcher);
+        var accessTokenFilter = new AccessTokenAuthenticationFilter(
+                tokenRepository,
+                protectedMatcher,
+                progressMatcher,
+                aiProgressMatcher,
+                sseTokenRepository,
+                aiCallbackTokenRepository,
+                sseCookieName
+        );
 
         http
             .csrf(csrf -> csrf.disable())
@@ -95,4 +116,5 @@ public class SecurityConfig {
         response.setCharacterEncoding("UTF-8");
         objectMapper.writeValue(response.getWriter(), new CommonResponse<>(resultCode));
     }
+    
 }

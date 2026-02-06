@@ -51,12 +51,13 @@ public class ContractController {
      * @param contractId
      * @param token
      * @return CommonResponse<ContractReportResponseDto>
+     * @throws IOException 
      */
     @GetMapping("/{contractId}/report")
     public CommonResponse<ContractReportResponseDto> getReport(
             @PathVariable UUID contractId,
             @RequestHeader("X-ACCESS-TOKEN") String token
-    ) {
+    ) throws IOException {
         Contract contract = contractRepository.findById(contractId)
                 .orElseThrow(() -> new GlobalException(ResultCode.DOCUMENT_REPORT_NOT_FOUND));
 
@@ -121,6 +122,14 @@ public class ContractController {
 
         // JSON + content 매핑 
         ParsedAiResult parsed = parseAiResult(root, contentByCid, pageByCid);
+
+        // Prepare report + highlight PDFs when report is requested
+        if (pdfReportService.getExistingReportPdf(contractId) == null) {
+            pdfReportService.generateReportPdf(contractId);
+        }
+        if (pdfService.getExistingHighlightPdf(contractId) == null) {
+            pdfService.generateHighlightedPdf(contractId, cids);
+        }
 
         ContractReportResponseDto response = new ContractReportResponseDto(
                 contractId,
@@ -247,17 +256,12 @@ public class ContractController {
 
         File pdf;
         Object rawAnalysisData = contract.getAnalysisResult();
-        // 완료되지 않았거나 분석 데이터가 없으면 원본 PDF 반환
-        if (!"COMPLETED".equalsIgnoreCase(contract.getStatus())
-                || rawAnalysisData == null) {
+        if (!"COMPLETED".equalsIgnoreCase(contract.getStatus()) || rawAnalysisData == null) {
             pdf = resolveOriginalPdf(contract);
         } else {
-            JsonNode root = toJsonNode(rawAnalysisData);
-            List<UUID> cids = extractCids(root);
-            if (cids.isEmpty()) {
-                pdf = resolveOriginalPdf(contract);
-            } else {
-                pdf = pdfService.generateHighlightedPdf(contractId, cids);
+            pdf = pdfService.getExistingHighlightPdf(contractId);
+            if (pdf == null) {
+                throw new GlobalException(ResultCode.DOCUMENT_HIGHLIGHT_FAILED);
             }
         }
 
@@ -298,7 +302,10 @@ public class ContractController {
             @RequestHeader("X-ACCESS-TOKEN") String token
     ) throws IOException {
 
-        File pdf = pdfReportService.generateReportPdf(contractId);
+        File pdf = pdfReportService.getExistingReportPdf(contractId);
+        if (pdf == null) {
+            throw new GlobalException(ResultCode.DOCUMENT_REPORT_NOT_FOUND);
+        }
 
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)

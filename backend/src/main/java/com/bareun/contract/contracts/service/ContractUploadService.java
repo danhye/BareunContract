@@ -22,6 +22,10 @@ import org.springframework.util.unit.DataSize;
 import org.springframework.web.multipart.MultipartFile;
 import com.bareun.contract.global.exception.GlobalException;
 import com.bareun.contract.global.response.ResultCode;
+import com.bareun.contract.progress.model.ProgressChannel;
+import com.bareun.contract.progress.model.ProgressEvent;
+import com.bareun.contract.progress.service.ProgressPublisher;
+import com.bareun.contract.progress.service.AiCallbackTokenService;
 import com.bareun.contract.global.metrics.CsvMetricsWriter;
 import com.bareun.contract.contracts.dto.AnalysisRequestMessage;
 import org.springframework.beans.factory.annotation.Value;
@@ -53,6 +57,9 @@ public class ContractUploadService {
     private final AnalysisMessageProducer analysisMessageProducer;
     private final PayloadFileService payloadFileService;
     private final DirectAiClientService directAiClientService;
+
+    private final ProgressPublisher progressPublisher;
+    private final AiCallbackTokenService aiCallbackTokenService;
 
     @Value("${app.ai.mode:mq}")
     private String aiMode;
@@ -96,24 +103,45 @@ public class ContractUploadService {
         }
 
         String accessToken = tokenGenerator.generate();
-
         tokenRepository.save(accessToken, contractId);
+        String aiCallbackToken = aiCallbackTokenService.issue(contractId);
 
         contract.setOriginPath(path);
         contract.setStatus("ANALYZING");
 
         try {
+            // 텍스트 추출 시작 직전 IN_PROGRESS 
+            progressPublisher.publish(
+                contractId,
+                ProgressChannel.TEXT_EXTRACTION,
+                ProgressEvent.ok(contractId.toString(), "TEXT_EXTRACTING", "IN_PROGRESS")
+            );
+
+            // 전처리
             List<AnalysisData> extractedChunks = pdfExtractor.process(savedFile, contract);
+
+            // 텍스트 추출 후 DONE
+            progressPublisher.publish(
+                contractId,
+                ProgressChannel.TEXT_EXTRACTION,
+                ProgressEvent.ok(contractId.toString(), "TEXT_EXTRACTING", "DONE")
+            );
 
             analysisDataRepository.saveAll(extractedChunks);
             String payloadPath = payloadFileService.writePayload(contractId, extractedChunks);
-            AnalysisRequestMessage message = new AnalysisRequestMessage(contractId, filename, payloadPath, System.currentTimeMillis());
+            AnalysisRequestMessage message = new AnalysisRequestMessage(
+                    contractId,
+                    filename,
+                    payloadPath,
+                    System.currentTimeMillis(),
+                    aiCallbackToken
+            );
             Runnable sendTask = () -> {
                 if ("direct".equalsIgnoreCase(aiMode)) {
-                    directAiClientService.send(contractId, payloadPath);
+                    directAiClientService.send(contractId, payloadPath, aiCallbackToken);
                     csvMetricsWriter.logEvent("direct_send", contractId.toString(), startAt, System.currentTimeMillis());
                 } else if ("direct-async".equalsIgnoreCase(aiMode)) {
-                    directAiClientService.sendAsync(contractId, payloadPath);
+                    directAiClientService.sendAsync(contractId, payloadPath, aiCallbackToken);
                     csvMetricsWriter.logEvent("direct_async_send", contractId.toString(), startAt, System.currentTimeMillis());
                 } else {
                     analysisMessageProducer.send(message);
