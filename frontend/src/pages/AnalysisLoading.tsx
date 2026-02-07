@@ -23,7 +23,7 @@ const AnalysisLoading = () => {
   const { isOpen: isGlobalModalOpen, showTip } = useModalStore();
 
   const searchParams = new URLSearchParams(window.location.search);
-  const isMockMode = searchParams.get("mock") === "true";
+  const isMockMode = import.meta.env.DEV && searchParams.get("mock") === "true";
 
   // 1. Core Data Queries
   const { analysisQuery } = useContractQueries(contractId, accessToken);

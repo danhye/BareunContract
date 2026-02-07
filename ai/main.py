@@ -25,6 +25,7 @@ RABBIT_EXCHANGE = os.getenv("RABBITMQ_EXCHANGE", "ai.analysis.exchange")
 RABBIT_QUEUE = os.getenv("RABBITMQ_QUEUE", "ai.analysis.queue")
 RABBIT_ROUTING_KEY = os.getenv("RABBITMQ_ROUTING_KEY", "ai.analysis")
 RABBIT_ENABLED = os.getenv("RABBITMQ_ENABLED", "true").lower() == "true"
+BACKEND_BASE_URL = os.getenv("BACKEND_BASE_URL", "http://localhost:8080")
 
 @app.on_event("startup")
 def start_mq_consumer() -> None:
@@ -41,7 +42,7 @@ def publish_callback(contract_id: str, results: list) -> None:
         "payload": results
     }
     httpx.post(
-        "http://localhost:8080/api/contracts/callback",
+        f"{BACKEND_BASE_URL}/api/contracts/callback",
         json=payload,
         timeout=400.0
     )
@@ -58,9 +59,9 @@ def publish_progress(contract_id: str, ai_token: str, step: str, status: str, er
         "Idempotency-Key": f"{contract_id}:{step}:{status}"
     }
     if step == "CATEGORY_SCAN":
-        url = f"http://localhost:8080/api/contracts/{contract_id}/category-scan"
+        url = f"{BACKEND_BASE_URL}/api/contracts/{contract_id}/category-scan"
     else:
-        url = f"http://localhost:8080/api/contracts/{contract_id}/toxic-analysis"
+        url = f"{BACKEND_BASE_URL}/api/contracts/{contract_id}/toxic-analysis"
     httpx.post(url, json=payload, headers=headers, timeout=30.0)
 
 class ContractRequest(BaseModel):
