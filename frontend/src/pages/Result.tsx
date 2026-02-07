@@ -64,8 +64,11 @@ const Result = () => {
   const getClausesForPage = useCallback(
     (pageNum: number): AnalysisResultItem[] => {
       if (!analysisResult?.results) return [];
-      return analysisResult.results.filter(
-        (item) => item.pageNumber === pageNum,
+      return (analysisResult.results || []).filter(
+        (item) =>
+          item.pageNumber === pageNum &&
+          item.tag !== "normal" &&
+          item.pageNumber > 0,
       );
     },
     [analysisResult],

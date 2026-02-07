@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Document, Page, pdfjs } from "react-pdf";
-import { ChevronRight, Check, FileText, ChevronLeft } from "lucide-react";
+import { ChevronRight, FileText, ChevronLeft, Info } from "lucide-react";
+import { useStore } from "../store/useStore";
 import { useContract } from "../hooks/useContract";
 import StepIndicator from "../components/common/StepIndicator";
 import { motion, AnimatePresence } from "framer-motion";
@@ -185,6 +186,24 @@ const Preview = () => {
             이대로 분석하기
           </button>
         </div>
+
+        {/* Developer Shortcut - Subtle */}
+        {/* <div className="mt-4 flex justify-center">
+          <button
+            onClick={() => {
+              const { setContractId, setIsAnalyzing } = useStore.getState();
+              setContractId("debug-loading");
+              setIsAnalyzing(true);
+              navigate("/analysis-loading");
+            }}
+            className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg border border-dashed border-slate-200 text-slate-400 hover:text-blue-500 hover:border-blue-200 hover:bg-blue-50/30 transition-all group"
+          >
+            <Info className="w-3.5 h-3.5 opacity-50 group-hover:opacity-100" />
+            <span className="text-[10px] font-black tracking-widest uppercase">
+              Debug: Loading Screen
+            </span>
+          </button>
+        </div> */}
       </div>
     </div>
   );

@@ -43,8 +43,11 @@ const Sidebar = ({
         <div className="space-y-4 py-4">
           {Array.from({ length: pdfNumPages }, (_, i) => i + 1).map(
             (pageNum) => {
-              const hasClause = analysisResult?.results?.some(
-                (r: AnalysisResultItem) => r.pageNumber === pageNum,
+              const hasClause = (analysisResult?.results || []).some(
+                (r: AnalysisResultItem) =>
+                  r.pageNumber === pageNum &&
+                  r.tag !== "normal" &&
+                  r.pageNumber > 0,
               );
               const isActive = currentPage === pageNum;
 
