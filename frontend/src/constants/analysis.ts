@@ -1,3 +1,5 @@
+export const ANALYSIS_STEPS = ["등록", "미리보기", "분석", "결과", "완료"];
+
 export const TIPS = [
   {
     icon: "Hammer",

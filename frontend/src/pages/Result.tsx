@@ -11,6 +11,7 @@ import ToxicClauseDrawer from "../components/result/ToxicClauseDrawer";
 import ZoomControls from "../components/result/ZoomControls";
 import CompletionModal from "../components/result/CompletionModal";
 import DocumentSkeleton from "../components/common/DocumentSkeleton";
+import CommonButton from "../components/common/CommonButton";
 
 // Hooks
 import { useStore } from "../store/useStore";
@@ -21,6 +22,7 @@ import { useContractActions } from "../hooks/result/useContractActions";
 
 // Types
 import type { AnalysisResultItem } from "../types/api";
+import { ANALYSIS_STEPS } from "../constants/analysis";
 
 // Set worker correctly for Vite
 pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
@@ -142,8 +144,8 @@ const Result = () => {
     <div className="h-full relative flex flex-col bg-white overflow-hidden">
       <StepIndicator
         currentStep={4}
-        totalSteps={5}
-        labels={["등록", "미리보기", "분석", "결과", "완료"]}
+        totalSteps={ANALYSIS_STEPS.length}
+        labels={ANALYSIS_STEPS}
       />
 
       <div className="flex-1 flex overflow-hidden min-h-0 relative">
@@ -185,7 +187,7 @@ const Result = () => {
                 )}
               </AnimatePresence>
 
-              <div className="w-full flex flex-col items-center py-8 px-4">
+              <div className="w-full flex flex-col items-center px-4">
                 <Document
                   file={pdfUrl}
                   onLoadSuccess={({ numPages }) => {
@@ -233,30 +235,35 @@ const Result = () => {
       </div>
 
       <div className="flex-none bg-white border-t border-slate-200 px-3 py-4 flex items-center space-x-1.5 z-20">
-        <button
+        <CommonButton
+          label="리포트 다운로드"
           onClick={downloadPDF}
           disabled={isDownloading}
-          className="flex-1 flex items-center justify-center space-x-1.5 bg-blue-600 hover:bg-blue-700 text-white text-[14px] font-bold py-2.5 rounded-xl active:scale-[0.98] transition-all disabled:opacity-50 shadow-sm"
-        >
-          <Download className="w-4 h-4 text-blue-100" />
-          <span className="break-keep text-white">리포트 다운로드</span>
-        </button>
+          variant="blue"
+          icon={Download}
+          className="flex-1 py-2.5 text-[14px] px-2"
+          fullWidth={false}
+          align="center"
+        />
 
-        <button
+        <CommonButton
+          label="계약서 다운로드"
           onClick={downloadHighlightedPDF}
           disabled={isDownloadingHighlight}
-          className="flex-1 flex items-center justify-center space-x-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 text-[14px] font-bold py-2.5 rounded-xl active:scale-[0.98] transition-all disabled:opacity-50 border border-slate-300"
-        >
-          <Download className="w-4 h-4 text-slate-500" />
-          <span className="break-keep">계약서 다운로드</span>
-        </button>
+          variant="slate"
+          icon={Download}
+          className="flex-1 py-2.5 text-[14px] px-2"
+          fullWidth={false}
+          align="center"
+        />
 
-        <button
+        <CommonButton
+          label="완료"
           onClick={() => setIsCompleteModalOpen(true)}
-          className="flex-[0.4] min-w-[70px] bg-slate-900 hover:bg-black active:scale-[0.98] text-white text-[15px] font-bold py-2.5 rounded-xl shadow-lg shadow-slate-200 transition-all text-center"
-        >
-          완료
-        </button>
+          className="flex-[0.4] min-w-[70px] py-2.5 text-[15px] px-2"
+          fullWidth={false}
+          align="center"
+        />
       </div>
 
       <CompletionModal

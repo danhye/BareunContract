@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import CommonButton from "./common/CommonButton";
 
 interface AnalysisErrorProps {
   onHome: () => void;
@@ -32,27 +33,29 @@ const AnalysisError = ({ onHome, onRetry }: AnalysisErrorProps) => {
         </div>
       </motion.div>
       <div className="text-center space-y-3">
-        <h2 className="text-2xl font-bold text-slate-800">처리 중 오류가 발생했습니다</h2>
+        <h2 className="text-2xl font-bold text-slate-800">
+          처리 중 오류가 발생했습니다
+        </h2>
         <p className="text-sm text-slate-500 leading-relaxed">
           일시적인 서버 지연이나 네트워크 문제일 수 있습니다.
           <br />
           잠시 후 다시 시도해 주세요.
         </p>
-        <div className="flex flex-col space-y-3 pt-4">
+        <div className="flex flex-col space-y-3 pt-4 w-full max-w-xs">
           {onRetry && (
-            <button
+            <CommonButton
+              label="다시 시도하기"
               onClick={onRetry}
-              className="px-6 py-3 bg-blue-600 text-white rounded-xl text-sm font-bold shadow-lg hover:bg-blue-700 transition-colors"
-            >
-              다시 시도하기
-            </button>
+              variant="blue"
+              className="py-3 text-sm"
+            />
           )}
-          <button
+          <CommonButton
+            label="홈으로 돌아가기"
             onClick={onHome}
-            className="px-6 py-3 bg-slate-100 text-slate-600 rounded-xl text-sm font-bold hover:bg-slate-200 transition-colors"
-          >
-            홈으로 돌아가기
-          </button>
+            variant="outline"
+            className="py-3 text-sm"
+          />
         </div>
       </div>
     </div>

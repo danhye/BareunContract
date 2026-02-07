@@ -1,5 +1,6 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, ChevronRight, CheckCircle2, Loader2 } from "lucide-react";
+import CommonButton from "../common/CommonButton";
 import {
   LOADING_STEPS,
   ANALYSIS_CHECKLIST,
@@ -64,35 +65,27 @@ export const AnalysisStatus = ({
           {isCompleted ? (
             <motion.div
               key="completed"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="flex flex-col justify-between w-full h-full min-h-[420px]"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="flex flex-col items-center w-full"
             >
-              {/* Content Section (Top - Centered) */}
-              <div className="flex flex-col items-center gap-6 my-5 w-full">
-                {/* Badge with subtle pulsing dot */}
+              {/* Icon Section - Consolidated for perfect centering */}
+              <div className="mb-8">
                 <motion.div
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.2 }}
-                  className="flex items-center space-x-2 bg-slate-100 px-3 py-1.5 rounded-full"
+                  initial={{ scale: 0, opacity: 0, rotate: -180 }}
+                  animate={{ scale: 1, opacity: 1, rotate: 0 }}
+                  transition={{ type: "spring", stiffness: 200, damping: 15 }}
+                  className="relative z-30 flex items-center justify-center bg-white p-5 rounded-full shadow-2xl shadow-green-200"
                 >
-                  <motion.div
-                    animate={{
-                      opacity: [0.4, 0.8, 0.4],
-                      scale: [1, 1.1, 1],
-                    }}
-                    transition={{
-                      duration: 2,
-                      repeat: Infinity,
-                      ease: "easeInOut",
-                    }}
-                    className="w-2 h-2 bg-slate-500 rounded-full"
+                  <CheckCircle2
+                    className="w-24 h-24 text-green-500 fill-green-50"
+                    strokeWidth={1.5}
                   />
-                  <span className="text-xs font-bold text-slate-600">
-                    분석 결과 리포트
-                  </span>
                 </motion.div>
+              </div>
+
+              {/* Content Section (Total Center) */}
+              <div className="flex flex-col items-center gap-6 mb-8 w-full">
                 {/* Title with blue accent */}
                 <motion.h1
                   initial={{ opacity: 0 }}
@@ -108,7 +101,7 @@ export const AnalysisStatus = ({
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ delay: 0.3 }}
-                  className="text-sm font-bold text-gray-400 mt-2"
+                  className="text-sm font-bold text-gray-400 mt-1"
                 >
                   주의가 필요한 항목
                 </motion.p>
@@ -152,17 +145,14 @@ export const AnalysisStatus = ({
               </div>
 
               {/* Bottom Button Section */}
-              <div className="w-full pb-2 flex justify-center mt-auto">
-                <motion.button
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.6 }}
+              <div className="w-full pb-2 flex justify-center mt-5">
+                <CommonButton
+                  label="상세 분석 결과 확인하기"
                   onClick={onViewResults}
-                  className="group relative px-12 py-4 bg-[#1e3a8a] hover:bg-[#1e40af] text-white rounded-sm font-bold text-base shadow-lg shadow-blue-900/20 active:scale-95 transition-all flex items-center space-x-2 justify-center w-full max-w-md"
-                >
-                  <span>상세 분석 결과 확인하기</span>
-                  <ChevronRight className="w-5 h-5" />
-                </motion.button>
+                  variant="blue"
+                  className="max-w-md w-full"
+                  align="center"
+                />
               </div>
             </motion.div>
           ) : (

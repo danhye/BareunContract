@@ -1,14 +1,15 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Document, Page, pdfjs } from "react-pdf";
-import { ChevronRight, FileText, ChevronLeft, Info } from "lucide-react";
-import { useStore } from "../store/useStore";
+import { ChevronRight, FileText, ChevronLeft } from "lucide-react";
 import { useContract } from "../hooks/useContract";
 import StepIndicator from "../components/common/StepIndicator";
+import CommonButton from "../components/common/CommonButton";
 import { motion, AnimatePresence } from "framer-motion";
 import DocumentSkeleton from "../components/common/DocumentSkeleton";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
+import { ANALYSIS_STEPS } from "../constants/analysis";
 
 // Set worker correctly for Vite
 pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
@@ -50,7 +51,7 @@ const Preview = () => {
 
   // Calculate dimensions to fit within container
   const paddingX = 32;
-  const paddingY = 160;
+  const paddingY = 40; // Reduced for centered feel
   const availableWidth = containerWidth ? containerWidth - paddingX : 300;
   const availableHeight = containerHeight ? containerHeight - paddingY : 500;
 
@@ -68,15 +69,15 @@ const Preview = () => {
   }
 
   return (
-    <div className="h-full relative flex flex-col overflow-y-auto scrollbar-hide bg-white">
+    <div className="h-full relative flex flex-col overflow-hidden bg-white">
       <StepIndicator
         currentStep={2}
-        totalSteps={5}
-        labels={["등록", "미리보기", "분석", "결과", "완료"]}
+        totalSteps={ANALYSIS_STEPS.length}
+        labels={ANALYSIS_STEPS}
       />
-      {/* PDF Viewer Area */}
+      {/* PDF Viewer Area - Shared flex space */}
       <div
-        className="flex-1 shrink-0 flex items-center justify-center pt-4 pb-32 px-4 mt-2"
+        className="flex-1 shrink-0 flex items-center justify-center px-4 overflow-hidden"
         ref={(el) => {
           if (el) {
             if (el.clientWidth !== containerWidth)
@@ -88,7 +89,7 @@ const Preview = () => {
       >
         {file ? (
           <div
-            className="relative shadow-xl rounded-xl overflow-hidden border border-slate-200 bg-white"
+            className="relative shadow-xl rounded-none overflow-hidden border border-slate-200 bg-white"
             style={{
               width: finalWidth,
               height: finalHeight,
@@ -145,11 +146,11 @@ const Preview = () => {
         )}
       </div>
 
-      {/* Bottom Controls Layer - Absolute position within mobile frame */}
-      <div className="absolute bottom-0 left-0 right-0 z-50 pointer-events-auto bg-white/90 backdrop-blur-md border-t border-slate-200 px-4 py-4 shadow-[0_-10px_20px_rgba(0,0,0,0.02)]">
+      {/* Bottom Controls Layer - Static flow */}
+      <div className="z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-4 shadow-[0_-10px_30px_rgba(0,0,0,0.03)]">
         {/* Compact Navigation Bar */}
-        <div className="flex items-center justify-center mb-2">
-          <div className="flex items-center space-x-4 bg-slate-50 px-4 py-1 rounded-full border border-slate-200/60">
+        <div className="flex items-center justify-center mb-4">
+          <div className="flex items-center space-x-4 bg-slate-50 px-4 py-1.5 rounded-full border border-slate-200/60">
             <button
               onClick={handlePrev}
               disabled={pageNumber <= 1}
@@ -171,39 +172,23 @@ const Preview = () => {
           </div>
         </div>
 
-        {/* Action Buttons - Side by Side for Space Efficiency */}
+        {/* Action Buttons */}
         <div className="flex items-center space-x-3">
-          <button
+          <CommonButton
+            label="이전"
             onClick={() => navigate("/")}
-            className="flex-1 bg-white border border-slate-200 text-slate-600 text-[16px] font-bold py-2.5 rounded-xl hover:bg-slate-50 active:scale-[0.98] transition-all"
-          >
-            이전
-          </button>
-          <button
+            variant="outline"
+            className="flex-1 py-3"
+            fullWidth={false}
+          />
+          <CommonButton
+            label="이대로 분석하기"
             onClick={startAnalysis}
-            className="flex-[3] bg-slate-900 hover:bg-black active:scale-[0.98] text-white text-[16px] font-bold py-2.5 rounded-xl shadow-lg shadow-slate-200 transition-all text-center"
-          >
-            이대로 분석하기
-          </button>
+            align="center"
+            className="flex-[3] py-3 text-lg"
+            fullWidth={false}
+          />
         </div>
-
-        {/* Developer Shortcut - Subtle */}
-        {/* <div className="mt-4 flex justify-center">
-          <button
-            onClick={() => {
-              const { setContractId, setIsAnalyzing } = useStore.getState();
-              setContractId("debug-loading");
-              setIsAnalyzing(true);
-              navigate("/analysis-loading");
-            }}
-            className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg border border-dashed border-slate-200 text-slate-400 hover:text-blue-500 hover:border-blue-200 hover:bg-blue-50/30 transition-all group"
-          >
-            <Info className="w-3.5 h-3.5 opacity-50 group-hover:opacity-100" />
-            <span className="text-[10px] font-black tracking-widest uppercase">
-              Debug: Loading Screen
-            </span>
-          </button>
-        </div> */}
       </div>
     </div>
   );

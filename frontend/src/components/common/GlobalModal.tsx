@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useModalStore } from "../../store/useModalStore";
 import { cn } from "../../lib/utils";
+import CommonButton from "./CommonButton";
 
 const GlobalModal = () => {
   const { isOpen, options, closeModal } = useModalStore();
@@ -84,28 +85,28 @@ const GlobalModal = () => {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 20 }}
             transition={{ type: "spring", damping: 25, stiffness: 300 }}
-            className="relative w-full max-w-sm bg-white rounded-[28px] shadow-2xl overflow-hidden border border-slate-100"
+            className="relative w-full max-w-sm bg-white rounded-none shadow-2xl overflow-hidden border border-slate-200"
           >
             {options.type === "tip" ? (
               /* Legal Tip Modal Style */
-              <div className="p-8 flex flex-col items-center text-center space-y-4">
+              <div className="p-8 flex flex-col items-center text-center space-y-6">
                 <div
-                  className={`p-4 rounded-3xl border-2 ${getColorClass(options.color)}`}
+                  className={`p-4 rounded-none border-2 ${getColorClass(options.color)}`}
                 >
                   {renderTipIcon(options.icon, "w-10 h-10")}
                 </div>
 
                 <div className="space-y-1">
-                  <span className="text-xs font-black text-blue-600 uppercase tracking-widest">
+                  <span className="text-[11px] font-black text-blue-600 uppercase tracking-[0.2em]">
                     Legal Research
                   </span>
-                  <h3 className="text-2xl font-black text-slate-900">
+                  <h3 className="text-2xl font-black text-slate-900 tracking-tight">
                     {options.title}
                   </h3>
                 </div>
 
-                <div className="w-full bg-slate-50 rounded-2xl p-4 text-left border border-slate-100">
-                  <span className="block text-[10px] font-black text-slate-400 mb-2">
+                <div className="w-full bg-slate-50 rounded-none p-4 text-left border border-slate-100">
+                  <span className="block text-[10px] font-black text-slate-400 mb-2 tracking-widest uppercase">
                     관련 법령
                   </span>
                   <p className="text-xs font-bold text-slate-800 leading-tight">
@@ -113,35 +114,29 @@ const GlobalModal = () => {
                   </p>
                 </div>
 
-                <p className="text-sm text-slate-600 font-medium leading-relaxed text-left whitespace-pre-line py-2">
+                <p className="text-[15px] text-slate-600 font-bold leading-relaxed text-left whitespace-pre-line break-keep py-2">
                   {options.message}
                 </p>
 
-                <button
-                  onClick={handleConfirm}
-                  className={cn(
-                    "w-full py-4 rounded-2xl font-black text-white transition-all active:scale-95 shadow-lg",
+                <CommonButton
+                  label={
                     options.isCompleted
-                      ? "bg-gradient-to-br from-emerald-400 to-emerald-500 shadow-emerald-200/50"
-                      : options.color === "rose"
-                        ? "bg-gradient-to-br from-rose-400 to-rose-500 shadow-rose-200/50"
-                        : options.color === "emerald"
-                          ? "bg-gradient-to-br from-emerald-400 to-emerald-500 shadow-emerald-200/50"
-                          : "bg-slate-900 shadow-slate-200",
-                  )}
-                >
-                  {options.isCompleted
-                    ? "분석 완료! 결과 확인하기"
-                    : options.confirmText || "이해했어요"}
-                </button>
+                      ? "분석 완료! 결과 확인하기"
+                      : options.confirmText || "이해했어요"
+                  }
+                  onClick={handleConfirm}
+                  variant={options.isCompleted ? "blue" : "primary"}
+                  align="center"
+                  className="py-4 text-lg"
+                />
               </div>
             ) : (
               /* Original Alert/Confirm Style */
               <>
-                <div className="p-6 pt-8 flex flex-col items-center text-center">
+                <div className="p-7 pt-9 flex flex-col items-center text-center">
                   <div
                     className={cn(
-                      "p-4 rounded-[20px] mb-5 border shadow-sm",
+                      "p-4 rounded-none mb-6 border shadow-sm",
                       getColorClass(
                         options.color ||
                           (options.type === "confirm" ? "blue" : "rose"),
@@ -149,47 +144,52 @@ const GlobalModal = () => {
                     )}
                   >
                     {options.type === "confirm" ? (
-                      <HelpCircle className="w-7 h-7" />
+                      <HelpCircle className="w-8 h-8" />
                     ) : (
-                      <AlertCircle className="w-7 h-7" />
+                      <AlertCircle className="w-8 h-8" />
                     )}
                   </div>
 
                   {options.title && (
-                    <h3 className="text-xl font-extrabold text-slate-900 mb-2 leading-tight">
+                    <h3 className="text-[22px] font-black text-slate-900 mb-3 tracking-tight leading-tight">
                       {options.title}
                     </h3>
                   )}
 
-                  <p className="text-[15px] text-slate-500 font-medium leading-relaxed whitespace-pre-wrap px-2">
+                  <p className="text-[16px] text-slate-500 font-bold leading-relaxed whitespace-pre-wrap px-2 break-keep">
                     {options.message}
                   </p>
                 </div>
 
-                <div className="p-5 flex gap-3">
+                <div className="p-6 pt-2 flex gap-3">
                   {options.type === "confirm" && (
-                    <button
+                    <CommonButton
+                      label={options.cancelText || "취소"}
                       onClick={handleCancel}
-                      className="flex-1 py-4 px-4 rounded-2xl font-bold text-slate-500 bg-white border border-slate-200 hover:bg-slate-50 hover:text-slate-600 transition-all active:scale-[0.98] shadow-sm"
-                    >
-                      {options.cancelText || "취소"}
-                    </button>
+                      variant="outline"
+                      className="flex-1 py-4 text-slate-500"
+                      fullWidth={false}
+                      align="center"
+                    />
                   )}
-                  <button
+                  <CommonButton
+                    label={options.confirmText || "확인"}
                     onClick={handleConfirm}
-                    className={cn(
-                      "flex-1 py-4 px-4 rounded-2xl font-bold text-white transition-all active:scale-[0.98] shadow-lg",
+                    variant={
                       options.color === "rose"
-                        ? "bg-rose-600 hover:bg-rose-700 shadow-rose-200/40"
-                        : options.color === "emerald"
-                          ? "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200/40"
-                          : options.color === "blue"
-                            ? "bg-blue-600 hover:bg-blue-700 shadow-blue-200/40"
-                            : "bg-slate-900 hover:bg-slate-800 shadow-slate-200/40",
+                        ? "primary"
+                        : options.color === "blue"
+                          ? "blue"
+                          : "primary"
+                    }
+                    className={cn(
+                      "flex-1 py-4",
+                      options.color === "rose" &&
+                        "bg-rose-600 hover:bg-rose-700 shadow-rose-200/40",
                     )}
-                  >
-                    {options.confirmText || "확인"}
-                  </button>
+                    fullWidth={false}
+                    align="center"
+                  />
                 </div>
               </>
             )}
