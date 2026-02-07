@@ -5,7 +5,7 @@ import { useModalStore } from "../store/useModalStore";
 import { useContractQueries } from "../hooks/useContractQueries";
 import AnalysisError from "../components/AnalysisError";
 import StepIndicator from "../components/common/StepIndicator";
-import { TIPS } from "../constants/analysis";
+import { TIPS, ANALYSIS_STEPS } from "../constants/analysis";
 
 // Hooks
 import { useAnalysisProgress } from "../hooks/useAnalysisProgress";
@@ -99,8 +99,8 @@ const AnalysisLoading = () => {
       {/* Step Indicator (Global App Progress) */}
       <StepIndicator
         currentStep={3}
-        totalSteps={5}
-        labels={["등록", "미리보기", "분석", "결과", "완료"]}
+        totalSteps={ANALYSIS_STEPS.length}
+        labels={ANALYSIS_STEPS}
       />
 
       {/* Decorative Background */}
@@ -112,10 +112,12 @@ const AnalysisLoading = () => {
       <div className="relative z-10 w-full flex-1 px-6 flex flex-col justify-between items-center py-12">
         {/* Main Content Area */}
         <div className="flex-1 w-full flex flex-col items-center justify-center">
-          <AnalysisAnimation
-            currentStepIndex={currentStepIndex}
-            isCompleted={visualCompleted}
-          />
+          {!visualCompleted && (
+            <AnalysisAnimation
+              currentStepIndex={currentStepIndex}
+              isCompleted={visualCompleted}
+            />
+          )}
 
           <AnalysisStatus
             currentStepIndex={currentStepIndex}

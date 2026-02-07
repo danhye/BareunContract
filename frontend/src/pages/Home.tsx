@@ -5,6 +5,8 @@ import StepIndicator from "../components/common/StepIndicator";
 import { useContract } from "../hooks/useContract";
 import { useStore } from "../store/useStore";
 import { cn } from "../lib/utils";
+import { ANALYSIS_STEPS } from "../constants/analysis";
+import CommonButton from "../components/common/CommonButton";
 
 const Home = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -33,18 +35,18 @@ const Home = () => {
   };
 
   return (
-    <div className="h-full w-full bg-white flex flex-col overflow-y-auto scrollbar-hide relative select-none">
+    <div className="h-full w-full bg-white flex flex-col overflow-hidden relative select-none">
       {/* 1. Step Indicator - Integral to the page flow */}
       <div className="flex-none">
         <StepIndicator
           currentStep={1}
-          totalSteps={5}
-          labels={["등록", "미리보기", "분석", "결과", "완료"]}
+          totalSteps={ANALYSIS_STEPS.length}
+          labels={ANALYSIS_STEPS}
         />
       </div>
 
-      {/* 2. Main Content Container - Centered and Compact */}
-      <div className="flex-1 flex flex-col justify-start px-8 pb-10 mt-2 py-8 space-y-6 animate-in fade-in duration-700">
+      {/* 2. Main Content Container - Mathematically Centered */}
+      <div className="flex-1 flex flex-col justify-center px-8 pb-12 space-y-8 animate-in fade-in duration-700">
         {/* Title Section */}
         <section className="text-center space-y-3 px-4">
           <h2 className="text-3xl font-black text-[#203b6d] tracking-tight leading-tight break-keep">
@@ -72,18 +74,15 @@ const Home = () => {
               </p>
 
               <div className="space-y-3">
-                <button
+                <CommonButton
+                  label="파일 미리보기"
                   onClick={() => navigate("/preview")}
-                  className="w-full bg-slate-900 text-white py-4 rounded-xl font-bold shadow-lg shadow-slate-200 active:scale-[0.98] transition-all text-[17px]"
-                >
-                  파일 미리보기
-                </button>
-                <button
+                />
+                <CommonButton
+                  label="다른 문서 선택하기"
                   onClick={() => fileInputRef.current?.click()}
-                  className="w-full bg-white border border-slate-200 text-slate-600 font-bold py-4 rounded-xl text-[17px] hover:bg-slate-50 active:scale-[0.98] transition-all"
-                >
-                  다른 문서 선택하기
-                </button>
+                  variant="outline"
+                />
               </div>
             </div>
           ) : (
