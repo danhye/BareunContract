@@ -47,15 +47,14 @@ def publish_callback(contract_id: str, results: list) -> None:
     )
 
 def publish_progress(contract_id: str, ai_token: str, step: str, status: str, error: dict | None = None) -> None:
-    if not ai_token:
-        return
     payload = {
         "step": step,
         "status": status,
         "error": error
     }
+    # ai_token이 없어도 요청은 보냄 (Backend가 required=false로 처리함)
     headers = {
-        "X-AI-TOKEN": ai_token,
+        "X-AI-TOKEN": ai_token if ai_token else "", 
         "Idempotency-Key": f"{contract_id}:{step}:{status}"
     }
     if step == "CATEGORY_SCAN":
