@@ -97,3 +97,19 @@ export const deleteContract = async (
 
   return response.data;
 };
+
+// SSE 토큰 교환 (HttpOnly 쿠키 발급용)
+export const exchangeSseToken = async (
+  contractId: string,
+  accessToken: string,
+): Promise<void> => {
+  await axios.post(
+    `${API_BASE_URL}/contracts/${contractId}/progress/token`,
+    null,
+    {
+      headers: {
+        "X-ACCESS-TOKEN": accessToken,
+      },
+    },
+  );
+};

@@ -1,0 +1,123 @@
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Hammer,
+  MapPin,
+  AlertTriangle,
+  Shield,
+  Megaphone,
+  Info,
+  Lightbulb,
+} from "lucide-react";
+import { TIPS } from "../../constants/analysis";
+import { cn } from "../../lib/utils";
+
+interface LegalTipsCarouselProps {
+  currentTipIndex: number;
+  setCurrentTipIndex: (index: number) => void;
+  onTipClick: (index: number) => void;
+}
+
+const renderTipIcon = (iconName: string, className: string) => {
+  switch (iconName) {
+    case "Hammer":
+      return <Hammer className={className} />;
+    case "MapPin":
+      return <MapPin className={className} />;
+    case "AlertTriangle":
+      return <AlertTriangle className={className} />;
+    case "Shield":
+      return <Shield className={className} />;
+    case "Megaphone":
+      return <Megaphone className={className} />;
+    case "Info":
+      return <Info className={className} />;
+    default:
+      return <Lightbulb className={className} />;
+  }
+};
+
+const getColorClass = (color: string) => {
+  switch (color) {
+    case "rose":
+      return "bg-[#8e3e63] text-white border-transparent";
+    case "emerald":
+      return "bg-[#3a9691] text-white border-transparent";
+    case "amber":
+      return "bg-amber-100 text-amber-600 border-amber-200";
+    default:
+      return "bg-[#203b6d] text-white border-transparent";
+  }
+};
+
+export const LegalTipsCarousel = ({
+  currentTipIndex,
+  setCurrentTipIndex,
+  onTipClick,
+}: LegalTipsCarouselProps) => {
+  return (
+    <div className="w-full pb-6 px-4">
+      <div className="flex items-center justify-between mb-4 px-1">
+        <div className="flex items-center space-x-2">
+          <div className="w-1.5 h-1.5 rounded-full bg-slate-900" />
+          <span className="text-[11px] font-black text-[#203b6d] uppercase tracking-[0.2em]">
+            Legal Insights
+          </span>
+        </div>
+
+        <div className="flex items-center space-x-1.5">
+          {TIPS.map((_, index) => (
+            <button
+              key={index}
+              onClick={(e) => {
+                e.stopPropagation();
+                setCurrentTipIndex(index);
+              }}
+              className={cn(
+                "w-1.5 h-1.5 rounded-full transition-all duration-300",
+                index === currentTipIndex
+                  ? "bg-slate-600 w-4"
+                  : "bg-slate-300 hover:bg-slate-400",
+              )}
+              aria-label={`팁 ${index + 1}로 이동`}
+            />
+          ))}
+        </div>
+      </div>
+
+      <div
+        onClick={() => onTipClick(currentTipIndex)}
+        className="relative h-44 bg-white border border-slate-200 shadow-[0_15px_40px_rgba(0,0,0,0.04)] overflow-hidden group cursor-pointer active:scale-[0.99] transition-all hover:border-slate-300"
+      >
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={currentTipIndex}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.4 }}
+            className="absolute inset-0 p-8 flex flex-col justify-center"
+          >
+            <div className="flex items-start space-x-5">
+              <div
+                className={cn(
+                  "p-4 rounded-lg shadow-lg",
+                  getColorClass(TIPS[currentTipIndex].color),
+                )}
+              >
+                {renderTipIcon(TIPS[currentTipIndex].icon, "w-6 h-6")}
+              </div>
+              <div className="flex-1 pt-1">
+                <h4 className="text-[17px] font-black text-[#203b6d] mb-1.5 break-keep">
+                  {TIPS[currentTipIndex].title}
+                </h4>
+                <p className="text-[14px] text-slate-400 font-bold leading-relaxed line-clamp-2 break-keep">
+                  {TIPS[currentTipIndex].content}
+                </p>
+              </div>
+            </div>
+          </motion.div>
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+};

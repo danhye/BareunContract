@@ -29,8 +29,18 @@ const Result = () => {
   const navigate = useNavigate();
   const { contractId, accessToken } = useStore();
   const { handleError } = useApiError();
-  const { analysisQuery } = useContractQueries(contractId, accessToken);
+  const { analysisQuery, highlightQuery } = useContractQueries(
+    contractId,
+    accessToken,
+  );
   const analysisResult = analysisQuery.data;
+
+  const { setIsAnalyzing } = useStore();
+
+  // 분석 페이지가 아니므로 분석 중 상태 종료
+  useEffect(() => {
+    setIsAnalyzing(false);
+  }, [setIsAnalyzing]);
 
   // UI State
   const [currentPage, setCurrentPage] = useState(1);
@@ -108,7 +118,22 @@ const Result = () => {
     [selectedPage, getClausesForPage],
   );
 
-  const pdfUrl = "/highlighted_contract_2026. 2. 4..pdf";
+  // 백엔드에서 받아온 하이라이트 PDF Blob URL 생성
+  const pdfUrl = useMemo(() => {
+    if (highlightQuery.data) {
+      return URL.createObjectURL(highlightQuery.data);
+    }
+    return ""; // Fallback
+  }, [highlightQuery.data]);
+
+  // Cleanup Blob URL
+  useEffect(() => {
+    return () => {
+      if (pdfUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(pdfUrl);
+      }
+    };
+  }, [pdfUrl]);
 
   return (
     <div className="h-full relative flex flex-col bg-white overflow-hidden">

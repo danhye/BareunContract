@@ -14,6 +14,276 @@ const base64ToUint8Array = (base64: string) => {
 const analysisStatusMap = new Map<string, number>();
 
 export const handlers = [
+  // SSE 토큰 교환 (SSE 연결 전 쿠키 발급)
+  http.post(
+    "/api/contracts/:contractId/progress/token",
+    async ({ request, params }) => {
+      const { contractId } = params as { contractId: string };
+      const accessToken = request.headers.get("X-ACCESS-TOKEN");
+
+      // 인증 토큰이 없거나 계약 ID가 에러인 경우
+      if (!accessToken || contractId === "c_error_401") {
+        return HttpResponse.json(
+          { statusCode: 401, message: "인증 토큰이 누락되었습니다." },
+          { status: 401 },
+        );
+      }
+
+      // 404 Not Found 시뮬레이션
+      if (contractId === "c_error_404") {
+        return HttpResponse.json(
+          { statusCode: 404, message: "계약서를 찾을 수 없습니다." },
+          { status: 404 },
+        );
+      }
+
+      // 500 Internal Server Error 시뮬레이션
+      if (contractId === "c_error_500") {
+        return HttpResponse.json(
+          { statusCode: 500, message: "서버 내부 오류가 발생했습니다." },
+          { status: 500 },
+        );
+      }
+
+      // [CRITICAL FIX] 새 분석 시작 시 카운터 초기화 (메모리 상의 이전 상태 제거)
+      analysisStatusMap.set(contractId, 0);
+      console.log(`[Mock] Reset analysis status for ${contractId}`);
+
+      return HttpResponse.json(
+        { statusCode: 200, message: "SUCCESS", data: null },
+        {
+          status: 200,
+          headers: {
+            "Set-Cookie": `SSE-TOKEN=mock_sse_token_${contractId}; HttpOnly; Secure; SameSite=Strict; Path=/api/contracts/${contractId}/progress`,
+          },
+        },
+      );
+    },
+  ),
+
+  // 진행 상황 전달 API (텍스트 추출 중) - SSE Mock
+  http.get(
+    "/api/contracts/:contractId/progress/text-extraction",
+    async ({ params }) => {
+      const { contractId } = params as { contractId: string };
+
+      // 404 에러 시뮬레이션
+      if (contractId === "c_error_404") {
+        return HttpResponse.json(
+          { statusCode: 404, message: "CONTRACT_NOT_FOUND", data: null },
+          { status: 404 },
+        );
+      }
+
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        async start(controller) {
+          // 1. IN_PROGRESS 이벤트 송출
+          const inProgressData = JSON.stringify({
+            contractId,
+            step: "TEXT_EXTRACTING",
+            status: "IN_PROGRESS",
+          });
+          controller.enqueue(
+            encoder.encode(
+              `event: progress\nid: 1\ndata: ${inProgressData}\n\n`,
+            ),
+          );
+
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+
+          // 2. DONE 이벤트 송출
+          const doneData = JSON.stringify({
+            contractId,
+            step: "TEXT_EXTRACTING",
+            status: "DONE",
+          });
+          controller.enqueue(
+            encoder.encode(`event: progress\nid: 2\ndata: ${doneData}\n\n`),
+          );
+
+          controller.close();
+        },
+      });
+
+      return new HttpResponse(stream, {
+        headers: {
+          "Content-Type": "text/event-stream; charset=utf-8",
+          "Cache-Control": "no-cache",
+          Connection: "keep-alive",
+        },
+      });
+    },
+  ),
+
+  // 진행 상황 전달 API (위험 조항 스캔 중) - SSE Mock
+  http.get(
+    "/api/contracts/:contractId/progress/category-scan",
+    async ({ params }) => {
+      const { contractId } = params as { contractId: string };
+
+      // 404 에러 시뮬레이션
+      if (contractId === "c_error_404") {
+        return HttpResponse.json(
+          { statusCode: 404, message: "CONTRACT_NOT_FOUND", data: null },
+          { status: 404 },
+        );
+      }
+
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        async start(controller) {
+          // 1. IN_PROGRESS 이벤트 송출 (id: 10)
+          const inProgressData = JSON.stringify({
+            contractId,
+            step: "CATEGORY_SCAN",
+            status: "IN_PROGRESS",
+          });
+          controller.enqueue(
+            encoder.encode(
+              `event: progress\nid: 10\ndata: ${inProgressData}\n\n`,
+            ),
+          );
+
+          await new Promise((resolve) => setTimeout(resolve, 3000));
+
+          // 2. DONE 이벤트 송출 (id: 11)
+          const doneData = JSON.stringify({
+            contractId,
+            step: "CATEGORY_SCAN",
+            status: "DONE",
+          });
+          controller.enqueue(
+            encoder.encode(`event: progress\nid: 11\ndata: ${doneData}\n\n`),
+          );
+
+          controller.close();
+        },
+      });
+
+      return new HttpResponse(stream, {
+        headers: {
+          "Content-Type": "text/event-stream; charset=utf-8",
+          "Cache-Control": "no-cache",
+          Connection: "keep-alive",
+        },
+      });
+    },
+  ),
+
+  // 진행 상황 전달 API (독소 조항 분석 중) - SSE Mock
+  http.get(
+    "/api/contracts/:contractId/progress/toxic-analysis",
+    async ({ params }) => {
+      const { contractId } = params as { contractId: string };
+
+      // 404 에러 시뮬레이션
+      if (contractId === "c_error_404") {
+        return HttpResponse.json(
+          { statusCode: 404, message: "CONTRACT_NOT_FOUND", data: null },
+          { status: 404 },
+        );
+      }
+
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        async start(controller) {
+          // 1. IN_PROGRESS 이벤트 송출 (id: 20)
+          const inProgressData = JSON.stringify({
+            contractId,
+            step: "TOXIC_ANALYZING",
+            status: "IN_PROGRESS",
+          });
+          controller.enqueue(
+            encoder.encode(
+              `event: progress\nid: 20\ndata: ${inProgressData}\n\n`,
+            ),
+          );
+
+          await new Promise((resolve) => setTimeout(resolve, 5000));
+
+          // 2. DONE 이벤트 송출 (id: 21)
+          const doneData = JSON.stringify({
+            contractId,
+            step: "TOXIC_ANALYZING",
+            status: "DONE",
+          });
+          controller.enqueue(
+            encoder.encode(`event: progress\nid: 21\ndata: ${doneData}\n\n`),
+          );
+
+          controller.close();
+        },
+      });
+
+      return new HttpResponse(stream, {
+        headers: {
+          "Content-Type": "text/event-stream; charset=utf-8",
+          "Cache-Control": "no-cache",
+          Connection: "keep-alive",
+        },
+      });
+    },
+  ),
+
+  // 진행 상황 전달 API (보고서 작성 중) - SSE Mock
+  http.get(
+    "/api/contracts/:contractId/progress/report-generation",
+    async ({ params }) => {
+      const { contractId } = params as { contractId: string };
+
+      // 404 에러 시뮬레이션
+      if (contractId === "c_error_404") {
+        return HttpResponse.json(
+          { statusCode: 404, message: "CONTRACT_NOT_FOUND", data: null },
+          { status: 404 },
+        );
+      }
+
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        async start(controller) {
+          // 1. IN_PROGRESS 이벤트 송출 (id: 30)
+          const inProgressData = JSON.stringify({
+            contractId,
+            step: "REPORT_GENERATION",
+            status: "IN_PROGRESS",
+          });
+          controller.enqueue(
+            encoder.encode(
+              `event: progress\nid: 30\ndata: ${inProgressData}\n\n`,
+            ),
+          );
+
+          await new Promise((resolve) => setTimeout(resolve, 3000));
+
+          // 2. DONE 이벤트 송출 (id: 31)
+          const doneData = JSON.stringify({
+            contractId,
+            step: "REPORT_GENERATION",
+            status: "DONE",
+          });
+          controller.enqueue(
+            encoder.encode(`event: progress\nid: 31\ndata: ${doneData}\n\n`),
+          );
+
+          // [CRITICAL FIX] SSE가 완료되면 폴링 핸들러도 즉시 완료 상태를 반환하도록 상태 강제 업데이트
+          analysisStatusMap.set(contractId, 20); // 15 이상이면 COMPLETED 반환
+
+          controller.close();
+        },
+      });
+
+      return new HttpResponse(stream, {
+        headers: {
+          "Content-Type": "text/event-stream; charset=utf-8",
+          "Cache-Control": "no-cache",
+          Connection: "keep-alive",
+        },
+      });
+    },
+  ),
+
   // 계약서 업로드
   http.post("/api/contracts/upload", async ({ request }) => {
     const data = await request.formData();
@@ -343,11 +613,11 @@ export const handlers = [
       );
     }
 
-    // 폴링 시뮬레이션: 3번째 요청부터 COMPLETED 반환
+    // 폴링 시뮬레이션: 20번째 요청부터 COMPLETED 반환 (SSE 흐름이 충분히 진행될 수 있도록 여유를 둠)
     const count = (analysisStatusMap.get(contractId) || 0) + 1;
     analysisStatusMap.set(contractId, count);
 
-    if (count < 3) {
+    if (count < 15) {
       return HttpResponse.json({
         statusCode: 200,
         message: "분석 중",
@@ -373,66 +643,62 @@ export const handlers = [
   }),
 
   // 계약서 즉시 삭제
-  http.delete(
-    "/api/contractㅏㅓㅓs/:contractId",
-    async ({ request, params }) => {
-      const { contractId } = params as { contractId: string };
-      const accessToken = request.headers.get("X-ACCESS-TOKEN");
+  http.delete("/api/contracts/:contractId", async ({ request, params }) => {
+    const { contractId } = params as { contractId: string };
+    const accessToken = request.headers.get("X-ACCESS-TOKEN");
 
-      // 400 Bad Request: 잘못된 삭제 요청
-      if (contractId === "c_error_400" || !accessToken) {
-        return HttpResponse.json(
-          {
-            errorCode: "UNAUTHORIZED",
-            message: "인증 토큰이 누락되었습니다.",
-            data: null,
-          },
-          { status: 400 },
-        );
-      }
+    // 400 Bad Request: 잘못된 삭제 요청
+    if (contractId === "c_error_400" || !accessToken) {
+      return HttpResponse.json(
+        {
+          errorCode: "UNAUTHORIZED",
+          message: "인증 토큰이 누락되었습니다.",
+          data: null,
+        },
+        { status: 400 },
+      );
+    }
 
-      // 401 Unauthorized: 접근 토큰 오류
-      if (contractId === "c_error_401" || !accessToken) {
-        return HttpResponse.json(
-          {
-            errorCode: "UNAUTHORIZED",
-            message: "인증 토큰이 누락되었습니다.",
-            data: null,
-          },
-          { status: 401 },
-        );
-      }
+    // 401 Unauthorized: 접근 토큰 오류
+    if (contractId === "c_error_401" || !accessToken) {
+      return HttpResponse.json(
+        {
+          errorCode: "UNAUTHORIZED",
+          message: "인증 토큰이 누락되었습니다.",
+          data: null,
+        },
+        { status: 401 },
+      );
+    }
 
-      // 404 Not Found: 계약서 없음 / 만료
-      if (contractId === "c_error_404") {
-        return HttpResponse.json(
-          {
-            statusCode: "CONTRACT_NOT_FOUND",
-            message: "계약서가 없거나 만료되었습니다.",
-            data: null,
-          },
-          { status: 404 },
-        );
-      }
+    // 404 Not Found: 계약서 없음 / 만료
+    if (contractId === "c_error_404") {
+      return HttpResponse.json(
+        {
+          statusCode: "CONTRACT_NOT_FOUND",
+          message: "계약서가 없거나 만료되었습니다.",
+          data: null,
+        },
+        { status: 404 },
+      );
+    }
 
-      // 500 Internal Server Error: 서버 내부 오류 발생
-      if (contractId === "c_error_500") {
-        return HttpResponse.json(
-          {
-            errorCode: "INTERNAL_SERVER_ERROR",
-            message:
-              "서버 내부 오류가 발생했습니다.\n잠시 후 다시 시도해주세요.",
-            data: null,
-          },
-          { status: 500 },
-        );
-      }
+    // 500 Internal Server Error: 서버 내부 오류 발생
+    if (contractId === "c_error_500") {
+      return HttpResponse.json(
+        {
+          errorCode: "INTERNAL_SERVER_ERROR",
+          message: "서버 내부 오류가 발생했습니다.\n잠시 후 다시 시도해주세요.",
+          data: null,
+        },
+        { status: 500 },
+      );
+    }
 
-      return HttpResponse.json({
-        statusCode: 0,
-        message: "정상 처리 되었습니다.",
-        data: {},
-      });
-    },
-  ),
+    return HttpResponse.json({
+      statusCode: 0,
+      message: "정상 처리 되었습니다.",
+      data: {},
+    });
+  }),
 ];
