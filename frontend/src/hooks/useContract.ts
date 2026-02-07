@@ -59,7 +59,6 @@ export const useContract = () => {
         return;
       }
       // 그 외의 로딩 에러는 일반 형식 오류로 처리
-      console.error("PDF Load Error:", error);
       showAlert({
         title: "형식 오류",
         message: "PDF 파일을 불러오는 중 오류가 발생했습니다.",
@@ -86,10 +85,7 @@ export const useContract = () => {
       // 성공 시 스토어에 저장
       setContractId(response.contractId);
       setAccessToken(response.accessToken);
-
-      console.log("Upload Success:", response);
     } catch (error) {
-      console.error("Upload Failed:", error);
       handleError(error);
       navigate("/"); // 실패 시 홈으로 복귀
     }

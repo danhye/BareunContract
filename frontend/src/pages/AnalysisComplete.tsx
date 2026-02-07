@@ -38,7 +38,6 @@ const AnalysisComplete = () => {
           });
         }
       } catch (error) {
-        console.error("Delete failed:", error);
         showAlert({
           title: "오류",
           message: "삭제 중 오류가 발생했습니다.",

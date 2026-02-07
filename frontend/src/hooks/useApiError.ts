@@ -129,7 +129,6 @@ export const useApiError = () => {
       }
     } else {
       // Axios 에러가 아닌 경우 (네트워크 오류 등)
-      console.error("Unknown Error:", error);
       showAlert({
         title: "오류 발생",
         message:

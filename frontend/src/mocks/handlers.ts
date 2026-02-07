@@ -47,7 +47,6 @@ export const handlers = [
 
       // [CRITICAL FIX] 새 분석 시작 시 카운터 초기화 (메모리 상의 이전 상태 제거)
       analysisStatusMap.set(contractId, 0);
-      console.log(`[Mock] Reset analysis status for ${contractId}`);
 
       return HttpResponse.json(
         { statusCode: 200, message: "SUCCESS", data: null },

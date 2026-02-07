@@ -5,7 +5,6 @@ import CryptoJS from "crypto-js";
 const STORAGE_SECRET_KEY =
   import.meta.env.VITE_STORAGE_SECRET_KEY || "bareun-gyeyak-secure-key";
 
-// Encrypted sessionStorage wrapper
 const encryptedSessionStorage = {
   getItem: (name: string): string | null => {
     const str = sessionStorage.getItem(name);
@@ -15,7 +14,6 @@ const encryptedSessionStorage = {
       const decrypted = bytes.toString(CryptoJS.enc.Utf8);
       return decrypted || null;
     } catch (error) {
-      console.error("Storage decryption failed:", error);
       return null;
     }
   },
@@ -26,9 +24,7 @@ const encryptedSessionStorage = {
         STORAGE_SECRET_KEY,
       ).toString();
       sessionStorage.setItem(name, encrypted);
-    } catch (error) {
-      console.error("Storage encryption failed:", error);
-    }
+    } catch (error) {}
   },
   removeItem: (name: string): void => {
     sessionStorage.removeItem(name);
@@ -41,7 +37,7 @@ interface ChatMessage {
   content: string;
   timestamp: Date;
   isAudio?: boolean;
-  clauseId?: number; // Index of the clause discussed
+  clauseId?: number;
 }
 
 interface AppState {
