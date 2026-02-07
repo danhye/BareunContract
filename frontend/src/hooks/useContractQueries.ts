@@ -91,18 +91,11 @@ export const useContractQueries = (
 
         // 1단계: 토큰 교환 (이미 했으면 건너뜀)
         if (tokenExchangedRef.current !== contractId) {
-          console.log(`[SSE] 토큰 교환 시작... (ID: ${contractId})`);
           await exchangeSseToken(contractId, accessToken);
           tokenExchangedRef.current = contractId;
-        } else {
-          console.log(`[SSE] 토큰 이미 교환됨. 건너뜀. (ID: ${contractId})`);
         }
 
         if (isCancelled) return;
-
-        console.log(
-          `[SSE] 토큰 교환 성공. 연결 시도... (Stage: ${stage || "general"})`,
-        );
 
         // URL 결정: 특정 스테이지가 있으면 해당 경로로, 없으면 전체 경로로 연결
         const sseUrl = stage
@@ -115,7 +108,6 @@ export const useContractQueries = (
         eventSource.addEventListener("progress", (event: MessageEvent) => {
           try {
             const data: ProgressData = JSON.parse(event.data);
-            console.log(`[SSE PROGRESS] ${data.step}: ${data.status}`);
             setProgressData(data);
 
             // 데이터가 DONE이면 캐시 무효화하여 최신 상태 가져오기
@@ -124,26 +116,21 @@ export const useContractQueries = (
                 queryKey: ["analysisReport", contractId, accessToken],
               });
             }
-          } catch (e) {
-            console.error("[SSE] 데이터 파싱 에러:", e);
-          }
+          } catch {}
         });
 
         // 기본 메시지 수신 (기존 호환성 유지)
         eventSource.onmessage = (_event: MessageEvent) => {
-          console.log("[SSE] 메시지 수신:", _event.data);
           queryClient.invalidateQueries({
             queryKey: ["analysisReport", contractId, accessToken],
           });
         };
 
-        eventSource.onerror = (error) => {
-          console.error("[SSE] 에러 발생:", error);
+        eventSource.onerror = () => {
           eventSource?.close();
           connectingRef.current = null;
         };
-      } catch (err) {
-        console.error("[SSE] 토큰 교환 또는 연결 실패:", err);
+      } catch {
         connectingRef.current = null;
       }
     };
@@ -153,7 +140,6 @@ export const useContractQueries = (
     return () => {
       isCancelled = true;
       if (eventSource) {
-        console.log(`[SSE] 연결 해제 (${stage || "general"})`);
         eventSource.close();
       }
       connectingRef.current = null;

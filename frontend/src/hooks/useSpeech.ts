@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from "react";
 
 // Type definitions for Web Speech API
 interface IWindow extends Window {
@@ -8,7 +8,7 @@ interface IWindow extends Window {
 
 export const useSpeech = () => {
   const [isListening, setIsListening] = useState(false);
-  const [transcript, setTranscript] = useState('');
+  const [transcript, setTranscript] = useState("");
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [recognition, setRecognition] = useState<any>(null);
 
@@ -20,12 +20,12 @@ export const useSpeech = () => {
       const recognitionInstance = new SpeechRecognition();
       recognitionInstance.continuous = true; // Keep listening
       recognitionInstance.interimResults = true; // Show results as they are spoken
-      recognitionInstance.lang = 'ko-KR';
+      recognitionInstance.lang = "ko-KR";
 
       recognitionInstance.onstart = () => setIsListening(true);
       recognitionInstance.onend = () => setIsListening(false);
       recognitionInstance.onresult = (event: any) => {
-        let finalTranscript = '';
+        let finalTranscript = "";
         for (let i = event.resultIndex; i < event.results.length; ++i) {
           if (event.results[i].isFinal) {
             finalTranscript += event.results[i][0].transcript;
@@ -42,46 +42,45 @@ export const useSpeech = () => {
 
   const startListening = useCallback(() => {
     if (recognition) {
-        try {
-            recognition.start();
-        } catch (e) {
-            console.error("Speech recognition error:", e);
-        }
+      try {
+        recognition.start();
+      } catch (e) {}
     } else {
-        alert("이 브라우저는 음성 인식을 지원하지 않습니다. Chrome을 사용해주세요.");
+      alert(
+        "이 브라우저는 음성 인식을 지원하지 않습니다. Chrome을 사용해주세요.",
+      );
     }
   }, [recognition]);
 
   const stopListening = useCallback(() => {
     if (recognition) {
-        recognition.stop();
+      recognition.stop();
     }
   }, [recognition]);
 
   const speak = useCallback((text: string) => {
-    if ('speechSynthesis' in window) {
+    if ("speechSynthesis" in window) {
       // Cancel existing speech
       window.speechSynthesis.cancel();
 
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'ko-KR';
+      utterance.lang = "ko-KR";
       utterance.rate = 1.0; // Normal speed for seniors
       utterance.pitch = 1.0;
-      
+
       utterance.onstart = () => setIsSpeaking(true);
       utterance.onend = () => setIsSpeaking(false);
       utterance.onerror = () => setIsSpeaking(false);
 
       window.speechSynthesis.speak(utterance);
     } else {
-        console.error("TTS not supported");
     }
   }, []);
 
   const cancelSpeech = useCallback(() => {
-    if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        setIsSpeaking(false);
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(false);
     }
   }, []);
 
@@ -93,6 +92,6 @@ export const useSpeech = () => {
     stopListening,
     speak,
     cancelSpeech,
-    isSpeaking
+    isSpeaking,
   };
 };
