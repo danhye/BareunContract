@@ -12,8 +12,51 @@ except ImportError:
     print("❌ [Import Error] database.py 또는 toxic.py 누락")
     TOXIC_TAGS = {}
 
+DATA_DIR = "./data" # json 파일들이 있는 경로
+
 # --------------------------------------------
-# 전역 설정 및 캐시 (기존 유지)
+# 1. 파일 데이터 로드 (In-Memory DB)
+# --------------------------------------------
+LAW_DB = {}
+PRECEDENT_DB = {}
+
+def load_reference_data():
+    global LAW_DB, PRECEDENT_DB
+    
+    print(f"📂 [System] 참조 데이터 로딩 시작 (경로: {os.path.abspath(DATA_DIR)})")
+    
+    # 1. 법률 로드
+    law_path = os.path.join(DATA_DIR, "laws.json")
+    if os.path.exists(law_path):
+        try:
+            with open(law_path, "r", encoding="utf-8") as f:
+                laws = json.load(f)
+                LAW_DB = {str(item["id"]): item for item in laws}
+                print(f"   ✅ 법률(laws.json) 로드 완료: {len(LAW_DB)}개")
+        except Exception as e:
+            print(f"   ❌ laws.json 로드 에러: {e}")
+    else:
+        print(f"   ❌ laws.json 파일이 없습니다!")
+
+    # 2. 판례 로드
+    prec_path = os.path.join(DATA_DIR, "precedents.json")
+    if os.path.exists(prec_path):
+        try:
+            with open(prec_path, "r", encoding="utf-8") as f:
+                precedents = json.load(f)
+                PRECEDENT_DB = {str(item["id"]): item for item in precedents}
+                print(f"   ✅ 판례(precedents.json) 로드 완료: {len(PRECEDENT_DB)}개")
+        except Exception as e:
+            print(f"   ❌ precedents.json 로드 에러: {e}")
+    else:
+        print(f"   ❌ precedents.json 파일이 없습니다!")
+
+if not LAW_DB:
+    load_reference_data()
+
+
+# --------------------------------------------
+# 전역 설정
 # --------------------------------------------
 _RAG_CACHE = {}
 _EMBED_CACHE = {}
@@ -26,45 +69,64 @@ def _cache_set(cache, key, value):
     cache[key] = value
 
 # --------------------------------------------
-# [핵심 변경] 하이브리드 검색 (Local 로직 이식 + Async 변환)
+# [Helper] 파일 조회 함수
+# --------------------------------------------
+def fetch_law_and_precedents_from_file(law_id):
+    if not law_id:
+        return None
+    
+    target_id = str(law_id).strip()
+
+    if target_id not in LAW_DB:
+        return None
+
+    # 1. 법률 원문
+    law_obj = LAW_DB[target_id]
+    result = {
+        "text": law_obj.get("text", "본문 없음"),
+        "precedents": []
+    }
+
+    # 2. 판례 조회
+    raw_prec = law_obj.get("precedent")
+    
+    prec_ids = []
+    if raw_prec is None or raw_prec == "null":
+        prec_ids = []
+    elif isinstance(raw_prec, list):
+        prec_ids = raw_prec
+    elif isinstance(raw_prec, str):
+        prec_ids = [raw_prec]
+
+    for pid in prec_ids:
+        if pid in PRECEDENT_DB:
+            p_obj = PRECEDENT_DB[pid]
+            result["precedents"].append({
+                "id": pid,
+                "text": p_obj.get("text", ""),
+                "refer": p_obj.get("metadata", {}).get("refer", "출처 미상")
+            })
+            
+    return result
+
+# --------------------------------------------
+# [핵심] 하이브리드 검색
 # --------------------------------------------
 async def search_hybrid(user_text, tag_key):
     try:
-        # 캐시 확인
         cache_key = (tag_key, user_text)
         if cache_key in _RAG_CACHE:
             return _RAG_CACHE[cache_key]
-
-        # 1. 태그 정보 가져오기
-        tag_info = TOXIC_TAGS.get(tag_key, {})
-        tag_name = tag_info.get("name", "")
-        tag_desc = tag_info.get("description", "")
-
-        # 2. [쿼리 확장] 편향 제거 및 법률 문맥 추가
-        expanded_query = f"""
-        [검토 대상 계약 조항]
-        {user_text}
-
-        [관련 법적 주제: {tag_name}]
-        이 조항이 다음의 불공정 거래 행위 유형에 해당하는지 법적 검토가 필요함:
-        "{tag_desc}"
         
-        위 내용과 관련된 법령이나 판례를 찾기 위한 검색 쿼리.
-        """
-        
-        
-        
-        # 임베딩 생성 (Async 캐싱 적용)
-        if expanded_query in _EMBED_CACHE:
-            query_vector = _EMBED_CACHE[expanded_query]
+        if user_text in _EMBED_CACHE:
+            query_vector = _EMBED_CACHE[user_text]
         else:
-            query_vector = await get_embedding(expanded_query)
-            _cache_set(_EMBED_CACHE, expanded_query, query_vector)
+            query_vector = await get_embedding(user_text)
+            _cache_set(_EMBED_CACHE, user_text, query_vector)
         
-        if not query_vector: 
-            return None
+        if not query_vector: return None
 
-        # 3. [검색 A] 표준계약서 (Standard) - 비교 기준
+        # 1. 표준계약서 검색 (표준계약서는 카테고리가 정확하다고 가정하고 필터 유지)
         standard_filter = models.Filter(
             must=[
                 models.FieldCondition(key="category", match=models.MatchValue(value=tag_key)),
@@ -79,30 +141,47 @@ async def search_hybrid(user_text, tag_key):
             score_threshold=0.25
         )
 
-        # 4. [검색 B] 법령/판례 (Evidence) - 위법 근거
+        # 2. 독소조항 예시 검색 (🔥 수정됨: 카테고리 필터 제거)
+        # 데이터에 category가 누락되었으므로 필터를 걸면 검색되지 않음.
+        # 따라서 벡터 유사도(query_vector)에만 의존하여 검색하도록 수정.
         evidence_filter = models.Filter(
             must=[
-                models.FieldCondition(key="category", match=models.MatchValue(value=tag_key)),
-                models.FieldCondition(key="doc_type", match=models.MatchAny(any=["law", "precedent"]))
+                # models.FieldCondition(key="category", match=models.MatchValue(value=tag_key)), # 제거됨
+                models.FieldCondition(key="doc_type", match=models.MatchValue(value="toxic_example"))
             ]
         )
-        evidence_result = qdrant_client.search(
+        
+        toxic_results = qdrant_client.search(
             collection_name=COLLECTION_NAME,
             query_vector=query_vector,
             query_filter=evidence_filter,
-            limit=2,
-            score_threshold=0.15
+            limit=3, 
+            score_threshold=0.25
         )
 
-        # 결과 구성
+        # 3. [FILE JOIN] 독소조항 -> 법률 -> 판례
+        deep_evidence_list = []
+        
+        for hit in toxic_results:
+            payload = hit.payload
+            law_id = payload.get("law_id") 
+            
+            law_info = fetch_law_and_precedents_from_file(law_id)
+            
+            evidence_item = {
+                "toxic_example": payload.get("text"),
+                "law_text": law_info["text"] if law_info else "관련 법률 정보 없음 (ID 매칭 실패)",
+                "precedents": law_info["precedents"] if law_info else []
+            }
+            deep_evidence_list.append(evidence_item)
+
         final_result = {
             "standard": standard_result[0].payload if standard_result else None,
-            "evidence": [res.payload for res in evidence_result]
+            "evidence": deep_evidence_list
         }
 
-        # 결과가 아무것도 없으면 None 처리
         if not final_result["standard"] and not final_result["evidence"]:
-            final_result = None
+            return None
 
         _cache_set(_RAG_CACHE, cache_key, final_result)
         return final_result
@@ -112,7 +191,31 @@ async def search_hybrid(user_text, tag_key):
         return None
 
 # --------------------------------------------
-# 메인 분석 함수 (구조 유지 + 로직 주입)
+# 포맷팅 함수
+# --------------------------------------------
+def format_evidence_block(evidence_list):
+    if not evidence_list:
+        return "직접적으로 매칭되는 위법 사례나 법령 정보가 검색되지 않았습니다."
+    
+    formatted_text = ""
+    for idx, item in enumerate(evidence_list, 1):
+        formatted_text += f"\n<참고 근거 {idx}>\n"
+        formatted_text += f"1. 유사 위반 사례: \"{item['toxic_example']}\"\n"
+        formatted_text += f"2. 관련 법령: {item['law_text']}\n"
+        
+        if item['precedents']:
+            formatted_text += "3. 관련 판례:\n"
+            for p_idx, case in enumerate(item['precedents'], 1):
+                formatted_text += f"   ({p_idx}) [판결: {case['refer']}] {case['text']}\n"
+        else:
+            formatted_text += "3. 관련 판례: 데이터 없음\n"
+        
+        formatted_text += "-" * 30 + "\n"
+        
+    return formatted_text
+
+# --------------------------------------------
+# Main Analysis
 # --------------------------------------------
 async def analyze_contract_with_rag(input_chunks, api_key):
     print("🚀 [RAG Step] 2단계: 검색 및 최종 분석 시작")
@@ -122,12 +225,10 @@ async def analyze_contract_with_rag(input_chunks, api_key):
     if not api_key:
         return {"error": "API Key Missing"}
 
-    # 1. 검색 단계 (Async Loop)
     try:
         valid_keys = set(TOXIC_TAGS.keys())
         candidates = []
         
-        # 태그 매칭
         for idx, chunk in enumerate(input_chunks):
             raw_cats = chunk.get("categories", [])
             if isinstance(raw_cats, list): cats_set = set(raw_cats)
@@ -139,11 +240,9 @@ async def analyze_contract_with_rag(input_chunks, api_key):
                 target_tag = list(valid_intersection)[0]
                 candidates.append((idx, chunk, target_tag))
 
-        # 병렬 검색 수행 함수
         async def do_rag(idx, chunk, target_tag, semaphore):
             async with semaphore:
-                print(f"   🔎 검색 중... [{idx}번] {target_tag}")
-                # [변경] search_hybrid 호출
+                print(f"   🔎 검색 중... [{idx}번] Tag: {target_tag}")
                 rag_data = await search_hybrid(chunk["content"], target_tag)
                 return idx, chunk, target_tag, rag_data
 
@@ -153,51 +252,37 @@ async def analyze_contract_with_rag(input_chunks, api_key):
         
         results = await asyncio.gather(*tasks, return_exceptions=True)
 
-        # 결과 처리
         for item in results:
             if isinstance(item, Exception):
                 continue
             
             idx, chunk, target_tag, rag_data = item
-            
-            # 검색 결과가 없으면 스킵 (둘 다 없으면 None 반환됨)
-            if not rag_data:
+            if not rag_data: 
                 continue
 
             tag_info = TOXIC_TAGS[target_tag]
             
-            # [변경] 1번 코드의 텍스트 가공 로직 적용
-            # 1. 표준계약서 처리
             std_payload = rag_data.get("standard")
-            if std_payload:
-                standard_text = f"[표준계약서] {std_payload.get('text', '')}"
-            else:
-                standard_text = "⚠️ [정보 없음] 표준계약서에는 해당 내용에 대한 규정이 존재하지 않습니다."
+            standard_text = f"[표준계약서] {std_payload.get('text', '')}" if std_payload else "⚠️ [정보 없음] 표준계약서 규정 부재"
 
-            # 2. 법령/판례 처리
-            evidence_texts = []
-            ev_payloads = rag_data.get("evidence", [])
-            if ev_payloads:
-                for ev in ev_payloads:
-                    dtype = "법령" if ev.get("doc_type") == "law" else "판례"
-                    ref = ev.get("reference", "출처")
-                    evidence_texts.append(f"🚨 [관련 {dtype}: {ref}] {ev.get('text')}")
-                evidence_block = "\n".join(evidence_texts)
-            else:
-                evidence_block = "직접적으로 매칭되는 위법 사례는 검색되지 않음 (법리적 해석 필요)"
+            evidence_block = format_evidence_block(rag_data.get("evidence", []))
 
-            
-            print(f"\n🔎 [RAG Debug Info] ------------------------------------------------")
-            print(f"🆔 CID: {chunk.get('cid', idx)}")
-            print(f"🏷️ Tag: {target_tag}")
-            print(f"📄 [사용자 조항]: {chunk['content'][:80]}...") # 너무 기니까 앞부분만
-            print(f"📘 [표준계약서]: {standard_text[:80]}...")
-            print(f"⚖️ [법령/판례]: {evidence_block[:100]}...") 
-            print(f"--------------------------------------------------------------------\n")
-            # 중복 제거 키
+            # ----------------------------------------------------
+            # 📢 [출력] 사용자가 원한 상세 데이터 보기
+            # ----------------------------------------------------
+            print(f"\n========================================================")
+            print(f"🆔 조항 ID: {chunk.get('cid', idx)}")
+            print(f"🏷️ 분류 태그: {target_tag} ({tag_info['name']})")
+            print(f"📄 사용자의 계약 조항:\n   \"{chunk['content'][:100]}...\"") # 너무 길면 자름
+            print(f"\n⚖️ [표준계약서 비교]")
+            print(f"   {standard_text}")
+            print(f"---------------- [ 검색된 법적 근거 (Evidence) ] ----------------")
+            print(evidence_block) # 💡 여기서 전체 내용을 출력합니다!
+            print(f"========================================================\n")
+            # ----------------------------------------------------
+
             key = (chunk.get("cid", f"chk-{idx}"), target_tag)
-            if key in seen_keys:
-                continue
+            if key in seen_keys: continue
             seen_keys.add(key)
 
             analyzed_results.append({
@@ -207,23 +292,23 @@ async def analyze_contract_with_rag(input_chunks, api_key):
                 "tagName": tag_info["name"],
                 "user_clause": chunk["content"],
                 "standard_clause": standard_text,
-                "legal_evidence": evidence_block, # [추가] 법적 근거 필드
+                "legal_evidence": evidence_block,
                 "legal_basis": tag_info["description"]
             })
 
     except Exception as e:
-        print(f"❌ [Loop Error] 검색 중 에러: {e}")
-
+        print(f"❌ [Loop Error] 전체 루프 에러: {e}")
+        
+    analyzed_results.sort(key=lambda x: str(x["cid"])) #비동기 결과 정렬하기
     if not analyzed_results:
-        print("⚠️ 발견된 독소조항 후보가 없습니다.")
+        print("⚠️ [Result] 발견된 독소조항 후보가 없습니다.")
         return {"results": [], "finalChecklist": []}
 
     if _MAX_RESULTS > 0:
         analyzed_results = analyzed_results[:_MAX_RESULTS]
         
-    print(f"✅ [RAG Step] 총 {len(analyzed_results)}개 항목을 분석 요청합니다.")
+    print(f"✅ [Result] 총 {len(analyzed_results)}개 항목 LLM 분석 시작.")
 
-    # 2. LLM 전송 데이터 최소화
     minimized_data = []
     for item in analyzed_results:
         minimized_data.append({
@@ -233,27 +318,36 @@ async def analyze_contract_with_rag(input_chunks, api_key):
             "tagName": item["tagName"],
             "clause": item["user_clause"],
             "standard": item["standard_clause"],
-            "evidence": item["legal_evidence"] # [변경] Evidence 필드 추가
+            "evidence": item["legal_evidence"]
         })
     
     system_prompt = """
     당신은 공정거래위원회 출신의 가맹사업법 전문 변호사 AI입니다.
-    사용자의 [입력 조항]을 분석하여 '진짜 독소조항'만 찾아내야 합니다.
+    사용자의 [입력 조항]이 제공된 [참고 근거(법령 및 판례)]에 비추어 독소조항인지 판단하십시오.
 
-    [절대적인 판별 기준]
-    1. **표준계약서 우선:** [표준계약서] 항목이 제공되고 그 내용과 [입력 조항]이 의미상 유사하다면(유사도 80% 이상), 절대 독소조항이 아닙니다. 이 경우 결과에 포함시키지 마십시오.
-    2. **정당한 품질 통제 인정 (가장 중요):** 가맹본부가 브랜드 통일성을 위해 요구하는 아래 사항들은 '구속조건부 거래'가 아닙니다. 독소조항으로 분류하지 마십시오.
-        - **인테리어/설비:** 감리비 수령 조건으로 점주의 직접 시공을 허용하거나, 본사 지정 업체를 '선택'할 수 있게 하는 경우 (강요 아님).
-        - **영업시간/휴업:** 정당한 사유 없는 무단 휴업을 막기 위한 사전 승인/통지 절차.
-        - **물품 공급:** 브랜드 맛과 품질 유지를 위한 필수 품목 지정.
-    3. **증거의 관련성 확인:** [관련 법령/판례]가 제공되었더라도, [입력 조항]의 구체적인 상황과 맞지 않으면 무시하십시오. (예: 단순히 '인테리어' 단어가 같다고 해서 강요 판례를 적용하면 안 됨)
+    [판단 기준]
+    1. **표준계약서 우선:** 표준계약서와 문맥이 100% 유사하면 정상 조항입니다.
+    2. **법적 근거 기반:** 'evidence'에 제공된 법령과 판례를 근거로 판단하십시오.
+       - 법령 위반이나 판례와 유사한 상황이면 '독소조항'으로 판단합니다.
+       - 제공된 evidence가 계약서 조항과 관련 없을 수 있습니다. 변호사로서 현명한 판단 내려주세요. 
+       - 판례가 없는 경우(Null), 법령 텍스트와 상식에 기반해 판단하십시오.
+       - 법령 조차 없는 경우 독소조항인지 아주 꼼꼼하게 검증하십시오. 일반적인 조항이라면 독소조항이 아닙니다.
+    3. **정당한 사유:** 품질 유지, 브랜드 통일성을 위한 합리적 요구는 독소조항이 아닙니다.
+    
+    [정상 조항 예시 - 이런 조항은 정상 조항입니다. 의미를 잘 판단하십시오.]
+    조항: ④ 방문점검은 영업시간 중에 이루어져야 하며 이는 양 당사자의 합의에 따라 변경될 수 있다.
+    판단: 양 당사자간의 합의로 방문점검 시간을 조정할 수 있으므로 정상 조항임.
+    
+    조항: ① 가맹점사업자는 주 5일 이상 월 20일 이상 개장하여야 하고, 연속하여 7 일 이상 임의로 휴업할 수 없다.
+    판단: "임의로 휴업할 수 없다"는 것은 합의를 통해서는 휴업할 수 있다는 뜻이므로 정상 조항임.
+    
+    조항: ③ 가맹본부는 가맹점사업자가 영업 지역 내의 다른 점포로의 이전 승인 을 요청하는 경우 이전희망 점포가 승인 당시의 승인요건을 충족하면 이를 조건 없이 승인한다. 다만 가맹본부는 현저한 매출저하가 예상되 는 경우 관련 서류를 첨부하여 의견을 제시할 수 있으며, 그로 인한 최종적인 결정 및 책임은 가맹점사업자가 부담한다.
+    판단: 가맹점사업자가 이전을 요청하고 가맹 본부는 이에 대해 의견 제시만 한다는 뜻이므로 정상조항임.
 
     [출력]
-    위 기준에 비추어 **명백하게 점주에게 부당한 불이익을 주는 조항**만 JSON으로 출력하십시오.
-    정상적인 경영 통제 조항은 과감히 제외하십시오.
+    진짜 독소조항만 JSON으로 출력하십시오.
     """
 
-    # [변경] 1번 코드의 JSON Schema 적용
     contract_schema = {
         "type": "json_schema",
         "json_schema": {
@@ -270,9 +364,9 @@ async def analyze_contract_with_rag(input_chunks, api_key):
                                 "cid": {"type": "string"},
                                 "tag": {"type": "string"},
                                 "tagName": {"type": "string"},
-                                "aiAnalysis": {"type": "string", "description": "위반 소지 및 표준계약서 대비 불리한 점 60자이내로 요약"},
-                                "negotiationScript": {"type": "string","description": "60자이내로 요약"},
-                                "checkItem": {"type": "string","description": "60자이내로 요약"}
+                                "aiAnalysis": {"type": "string", "description": "제공된 법령 및 판례 정보를 인용하여 100자 이내로 위반 소지를 설명하되, 초등학생도 알아들을 수 있게 설명. (예: '제6조에 의거...', '관련 판례에 따르면...') 판례가 만약 이 조항과 딱맞는 상황이라면 판례를 먼저 근거로 제시할 것"},
+                                "negotiationScript": {"type": "string","description": "100자 이내로 초등학생도 알아들을 수 있게 설명"},
+                                "checkItem": {"type": "string","description": "60자 이내로 초등학생도 알아들을 수 있게 설명"}
                             },
                             "required": ["cid", "tag", "tagName", "aiAnalysis", "negotiationScript", "checkItem"],
                             "additionalProperties": False
@@ -297,9 +391,6 @@ async def analyze_contract_with_rag(input_chunks, api_key):
         }
     }
 
-    # --------------------------------------------
-    # 배치 처리 및 병렬 호출 (기존 유지)
-    # --------------------------------------------
     def _chunks(items, size):
         for i in range(0, len(items), size):
             yield items[i:i + size]
@@ -310,31 +401,26 @@ async def analyze_contract_with_rag(input_chunks, api_key):
         for lst in lists:
             for item in lst:
                 key = (item.get("title", "").strip(), item.get("content", "").strip())
-                if key in seen:
-                    continue
+                if key in seen: continue
                 seen.add(key)
                 merged.append(item)
         return merged[:3]
 
     async def _final_llm_call(async_client, chunk_data, label):
         user_data_str = json.dumps(chunk_data, ensure_ascii=False)
-        print(f"⏳ [Final Step] LLM 호출 중... {label} (Model: gpt-5-mini)")
+        print(f"⏳ [LLM] 호출 중... {label}")
         
         response = await async_client.chat.completions.create(
-            model="gpt-5.2",
+            model="gpt-5.2", 
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": f"다음 계약 조항 데이터를 정밀 분석하여 진짜 독소조항만 추출하시오:\n{user_data_str}"}
             ],
             response_format=contract_schema,
-            temperature=0.1, # [변경] 1번 코드 설정 반영 (창의성 억제)
-            timeout=60
+            temperature=0
         )
         content = response.choices[0].message.content
-        try:
-            return json.loads(content)
-        except json.JSONDecodeError:
-            raise ValueError("LLM response is not valid JSON")
+        return json.loads(content)
 
     try:
         batch_size = 5
@@ -345,24 +431,15 @@ async def analyze_contract_with_rag(input_chunks, api_key):
             api_key=api_key,
             base_url="https://gms.ssafy.io/gmsapi/api.openai.com/v1/"
         )
-        max_parallel = int(os.getenv("FINAL_PARALLEL", "6"))
-        semaphore = asyncio.Semaphore(max(1, max_parallel))
-
-        async def process_batch(idx, batch):
-            async with semaphore:
-                return await _final_llm_call(async_client, batch, f"[batch {idx}]")
-
+        
         tasks = []
         for idx, batch in enumerate(_chunks(minimized_data, batch_size), start=1):
-            tasks.append(asyncio.create_task(process_batch(idx, batch)))
+            tasks.append(_final_llm_call(async_client, batch, f"[batch {idx}]"))
 
         outputs = await asyncio.gather(*tasks, return_exceptions=True)
         await async_client.close()
 
         for output in outputs:
-            if isinstance(output, Exception):
-                print(f"⚠️ [Batch Error] {output}")
-                continue
             if isinstance(output, dict):
                 if isinstance(output.get("results"), list):
                     results_all.extend(output["results"])
@@ -378,19 +455,4 @@ async def analyze_contract_with_rag(input_chunks, api_key):
 
     except Exception as e:
         print(f"❌ [Final Step Error] LLM 호출 실패: {e}")
-        # Fallback 처리
-        fallback_results = []
-        for res in analyzed_results:
-            fallback_results.append({
-                "cid": res["cid"],
-                "tag": res["tag"],
-                "tagName": res["tagName"],
-                "aiAnalysis": "서버 오류로 분석을 완료하지 못했습니다.",
-                "negotiationScript": "재시도 요망",
-                "checkItem": "확인 필요"
-            })
-            
-        return {
-            "results": fallback_results,
-            "finalChecklist": [{"title": "오류", "content": "AI 분석 중단"}]
-        }
+        return {"results": [], "finalChecklist": []}
