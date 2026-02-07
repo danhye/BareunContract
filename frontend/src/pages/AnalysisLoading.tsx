@@ -32,15 +32,28 @@ const AnalysisLoading = () => {
   const isError = !isMockMode && analysisQuery.isError;
 
   // 2. Custom Hooks for Logic
-  const { currentStepIndex, currentLoopIndex, isChecked } = useAnalysisProgress(
-    {
-      contractId,
-      accessToken,
-      isCompleted,
-    },
-  );
+  const {
+    currentStepIndex,
+    currentLoopIndex,
+    isChecked,
+    isDebug,
+    goToNextStep,
+    goToPrevStep,
+    visualCompleted,
+  } = useAnalysisProgress({
+    contractId,
+    accessToken,
+    isCompleted,
+  });
 
-  useAnalysisExitGuard({ isCompleted, isError });
+  const riskCount = isMockMode
+    ? 5
+    : (analysisQuery.data?.results || []).filter(
+        (item) =>
+          item.tag !== "normal" && item.pageNumber && item.pageNumber > 0,
+      ).length;
+
+  useAnalysisExitGuard({ isCompleted: visualCompleted, isError });
 
   // 3. Tip Carousel State
   const [currentTipIndex, setCurrentTipIndex] = useState(0);
@@ -55,15 +68,10 @@ const AnalysisLoading = () => {
     return () => clearInterval(tipInterval);
   }, [setIsAnalyzing, isGlobalModalOpen]);
 
-  // 4. Navigation to Result
-  useEffect(() => {
-    if (isCompleted && !isGlobalModalOpen) {
-      const timer = setTimeout(() => {
-        navigate("/result");
-      }, 1500);
-      return () => clearTimeout(timer);
-    }
-  }, [isCompleted, isGlobalModalOpen, navigate]);
+  // 4. Navigation to Result logic updated to manual
+  const handleViewResults = () => {
+    navigate("/result");
+  };
 
   const handleTipClick = (index: number) => {
     const tip = TIPS[index];
@@ -73,7 +81,7 @@ const AnalysisLoading = () => {
       icon: tip.icon,
       color: tip.color,
       lawClause: tip.lawClause,
-      isCompleted,
+      isCompleted: visualCompleted,
     });
   };
 
@@ -87,7 +95,7 @@ const AnalysisLoading = () => {
   }
 
   return (
-    <div className="h-full w-full relative flex flex-col items-center overflow-y-auto">
+    <div className="h-full w-full relative flex flex-col items-center overflow-y-auto scrollbar-hide">
       {/* Step Indicator (Global App Progress) */}
       <StepIndicator
         currentStep={3}
@@ -103,29 +111,36 @@ const AnalysisLoading = () => {
 
       <div className="relative z-10 w-full flex-1 px-6 flex flex-col justify-between items-center py-12">
         {/* Main Content Area */}
-        <div className="flex-1 w-full flex flex-col items-center justify-center space-y-2">
+        <div className="flex-1 w-full flex flex-col items-center justify-center">
           <AnalysisAnimation
             currentStepIndex={currentStepIndex}
-            isCompleted={isCompleted}
+            isCompleted={visualCompleted}
           />
 
           <AnalysisStatus
             currentStepIndex={currentStepIndex}
             currentLoopIndex={currentLoopIndex}
             isChecked={isChecked}
-            isCompleted={isCompleted}
+            isCompleted={visualCompleted}
+            riskCount={riskCount}
+            onViewResults={handleViewResults}
+            isDebug={isDebug}
+            onPrev={goToPrevStep}
+            onNext={goToNextStep}
           />
         </div>
 
         {/* Action / Information Guides */}
         <div className="w-full space-y-4">
-          <NotificationGuide isCompleted={isCompleted} isError={isError} />
+          <NotificationGuide isCompleted={visualCompleted} isError={isError} />
 
-          <LegalTipsCarousel
-            currentTipIndex={currentTipIndex}
-            setCurrentTipIndex={setCurrentTipIndex}
-            onTipClick={handleTipClick}
-          />
+          {!visualCompleted && (
+            <LegalTipsCarousel
+              currentTipIndex={currentTipIndex}
+              setCurrentTipIndex={setCurrentTipIndex}
+              onTipClick={handleTipClick}
+            />
+          )}
         </div>
       </div>
     </div>
