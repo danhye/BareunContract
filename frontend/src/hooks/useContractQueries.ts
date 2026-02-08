@@ -75,6 +75,9 @@ export const useContractQueries = (
       return;
     }
 
+    // 새로운 스테이지로 연결할 때 이전 데이터 초기화 (중요: 레이스 컨디션 방지)
+    setProgressData(null);
+
     if (
       analysisQuery.data?.status === "COMPLETED" ||
       connectingRef.current === `${contractId}-${stage}`

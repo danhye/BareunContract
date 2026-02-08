@@ -134,7 +134,7 @@ const AnalysisLoading = () => {
 
         {/* Action / Information Guides */}
         <div className="w-full space-y-4">
-          <NotificationGuide isCompleted={visualCompleted} isError={isError} />
+          {/* <NotificationGuide isCompleted={visualCompleted} isError={isError} /> */}
 
           {!visualCompleted && (
             <LegalTipsCarousel
