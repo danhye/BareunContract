@@ -29,6 +29,7 @@ public class PdfExtractor {
     private static final Pattern PATTERN_ARTICLE = Pattern.compile("^\\s*제\\s*(\\d+)\\s*조(?:\\s*\\(([^)]*)\\)|\\s*\\[([^]]*)\\])?\\s*$");
     private static final Pattern PATTERN_PARA = Pattern.compile("^\\s*([\\u2460-\\u2473])\\s*.*$");
     private static final Pattern PATTERN_PAGE_NO = Pattern.compile("^\\s*-?\\s*\\d+\\s*-\\s*$");
+    private static final Pattern PATTERN_CHAPTER = Pattern.compile("^\\s*제\\s*\\d+\\s*[장편](?:\\s+.*)?$");
 
     public List<AnalysisData> process(File file, Contract contract) throws Exception {
         try (PDDocument doc = Loader.loadPDF(file)) {
@@ -91,6 +92,15 @@ public class PdfExtractor {
             }
             if (text.isEmpty() || isNoiseLine(text)) {
                 continue;
+            }
+	    
+	    var chapterMatcher = PATTERN_CHAPTER.matcher(text);
+	    if (chapterMatcher.find()) {
+		    if (!buffer.isEmpty()) {
+			    chunks.add(mapToEntity(buildLabel(currentArt, currentPara), buffer, contract, order++));
+			    buffer.clear();
+                    }
+		    continue;
             }
 
             var articleMatcher = PATTERN_ARTICLE.matcher(text);

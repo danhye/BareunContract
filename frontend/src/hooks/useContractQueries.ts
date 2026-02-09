@@ -75,6 +75,8 @@ export const useContractQueries = (
       return;
     }
 
+    setProgressData(null);
+
     if (
       analysisQuery.data?.status === "COMPLETED" ||
       connectingRef.current === `${contractId}-${stage}`
@@ -102,7 +104,7 @@ export const useContractQueries = (
           ? `/api/contracts/${contractId}/progress/${stage}`
           : `/api/contracts/${contractId}/progress`;
 
-        eventSource = new EventSource(sseUrl);
+        eventSource = new EventSource(sseUrl, {withCredentials: true});
 
         // progress 이벤트 수신 (사용자 정의 이벤트 이름이 'progress'인 경우)
         eventSource.addEventListener("progress", (event: MessageEvent) => {

@@ -89,9 +89,9 @@ public class PdfReportService {
 
         try (PDDocument doc = new PDDocument()) {
             PDFont regFont = loadFont(doc, regularFontPath,
-                    List.of("C:\\Windows\\Fonts\\malgun.ttf", "/usr/share/fonts/truetype/nanum/NanumGothic.ttf"));
+                    List.of("/usr/share/fonts/truetype/nanum/NanumGothic.ttf", "/usr/share/fonts/truetype/nanum/NanumGothic.ttf"));
             PDFont boldFont = loadFont(doc, boldFontPath,
-                    List.of("C:\\Windows\\Fonts\\malgunbd.ttf", "/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf"));
+                    List.of("/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf", "/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf"));
 
             try (PdfWriter writer = new PdfWriter(doc, regFont, boldFont)) {
                 // 1. 문서 헤더 및 메인 타이틀 작성
@@ -106,7 +106,6 @@ public class PdfReportService {
 
                 // 표 데이터 구성 (검토 대상, 파일명, 일자, 문서번호)
                 String[][] infoData = {
-                        { "검토 대상", brandName.isEmpty() ? "-" : brandName },
                         { "파일 명", fileName },
                         { "검토 일자", analysisDate },
                         { "문서 번호", "REF-" + contractId.toString().substring(0, 8).toUpperCase() }
@@ -307,7 +306,8 @@ public class PdfReportService {
             if (f != null)
                 return f;
         }
-        return PDType0Font.load(doc, new File("C:\\Windows\\Fonts\\malgun.ttf"));
+        return PDType0Font.load(doc, getClass().getResourceAsStream("/fonts/malgun.ttf"));
+
     }
 
     private PDFont tryLoadFont(PDDocument doc, String fontPath) throws IOException {

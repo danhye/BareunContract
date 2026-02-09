@@ -13,9 +13,12 @@ import json
 import threading
 import asyncio
 import time
+import traceback
 
 app = FastAPI()
 load_dotenv()
+
+import threading
 
 RABBIT_HOST = os.getenv("RABBITMQ_HOST", "localhost")
 RABBIT_PORT = int(os.getenv("RABBITMQ_PORT", "5672"))
@@ -25,15 +28,17 @@ RABBIT_EXCHANGE = os.getenv("RABBITMQ_EXCHANGE", "ai.analysis.exchange")
 RABBIT_QUEUE = os.getenv("RABBITMQ_QUEUE", "ai.analysis.queue")
 RABBIT_ROUTING_KEY = os.getenv("RABBITMQ_ROUTING_KEY", "ai.analysis")
 RABBIT_ENABLED = os.getenv("RABBITMQ_ENABLED", "true").lower() == "true"
-BACKEND_BASE_URL = os.getenv("BACKEND_BASE_URL", "http://localhost:8080")
+BACKEND_BASE_URL = os.getenv("BACKEND_BASE_URL", "http://backend:8080")
 
 @app.on_event("startup")
 def start_mq_consumer() -> None:
+    print("[Sys] FastAPI StartUp", flush=True)
     if not RABBIT_ENABLED:
         print("ℹ️ [MQ] Disabled via RABBITMQ_ENABLED=false")
         return
     t = threading.Thread(target=start_consumer, daemon=True)
     t.start()
+    print("[Sys] MQ Consumer 스레드 발사 완료", flush=True)
 
 
 def publish_callback(contract_id: str, results: list) -> None:
@@ -131,6 +136,12 @@ async def analyze_contract(
 
 
 def start_consumer() -> None:
+    host = "rabbitmq"
+    port = 5672
+    user = "guest"
+    pw = "guest"
+    queue_name = "ai.analysis.queue"
+    print(f"[MQ] {host}:{port} 연결 시도 중...", flush=True)
     credentials = pika.PlainCredentials(RABBIT_USER, RABBIT_PASS)
     params = pika.ConnectionParameters(
         host=RABBIT_HOST,
@@ -146,15 +157,21 @@ def start_consumer() -> None:
     channel = connection.channel()
 
     channel.exchange_declare(exchange=RABBIT_EXCHANGE, exchange_type="direct", durable=True)
+    mq_arguments = {'x-dead-letter-exchange': 'ai.analysis.dlx', 'x-dead-letter-routing-key': 'ai.analysis.dlq'}
+    channel.queue_declare(queue=RABBIT_QUEUE, durable=True, arguments=mq_arguments)
     channel.queue_bind(queue=RABBIT_QUEUE, exchange=RABBIT_EXCHANGE, routing_key=RABBIT_ROUTING_KEY)
 
+
+
     def on_message(ch, method, properties, body) -> None:
+        print(f"\n[MQ] 수신됨: {body.decode()}", flush=True)
         try:
             payload = json.loads(body)
             contract_id = payload.get("contractId")
             payload_path = payload.get("payloadPath")
             ai_token = payload.get("aiToken")
             sent_at = payload.get("sentAt")
+            print(f"[MQ] 파일 읽기 시도: {payload_path}")
             if sent_at:
                 now_ms = time.time_ns() // 1_000_000
                 print(f"[MQ] queue_wait_ms={now_ms - int(sent_at)} contractId={contract_id}")
@@ -165,14 +182,14 @@ def start_consumer() -> None:
                 text = f.read()
 
             # Run async analysis in this consumer thread with its own loop
-            run_async(analyze_text(text, contract_id, ai_token))
-            ch.basic_ack(delivery_tag=method.delivery_tag)
             threading.Thread(
-                target=lambda: run_async(analyze_text(text, contract_id)),
+                target=lambda: run_async(analyze_text(text, contract_id, ai_token)),
                 daemon=True
             ).start()
+            ch.basic_ack(delivery_tag=method.delivery_tag)
         except Exception as e:
             print(f"[MQ] message 처리 실패: {e}")
+            traceback.print_exc()
             try:
                 print(f"    payload={payload}")
             except Exception:
@@ -181,11 +198,13 @@ def start_consumer() -> None:
 
     try:
         channel.basic_consume(queue=RABBIT_QUEUE, on_message_callback=on_message, auto_ack=False)
+        print(f"[MQ] Consummer '{RABBIT_QUEUE}' 큐에서 대기중")
         channel.start_consuming()
     except Exception as e:
         print(f"[MQ] consumer stopped: {e}")
 
 
+threading.Thread(target=start_consumer, daemon=True).start()
 if __name__ == "__main__":
     start_consumer()
 

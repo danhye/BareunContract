@@ -62,13 +62,14 @@ services:
   ai:
     build: ./ai
     container_name: team_ai
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
     ports:
       - "8000:8000"
     volumes:
       - ./ai:/app
       - ./shared/payloads:/shared/payloads
     env_file:
-      - ./ai/.env
+      - ai/.env
     environment:
       DB_HOST: db
       REDIS_HOST: redis
@@ -81,7 +82,8 @@ services:
       RABBITMQ_EXCHANGE: ai.analysis.exchange
       RABBITMQ_QUEUE: ai.analysis.queue
       RABBITMQ_ROUTING_KEY: ai.analysis
-
+      RABBITMQ_ENABLED: "true"
+      PYTHONUNBUFFERED: "1"
   # 7. 프론트엔드 (React)
   frontend:
     build: ./frontend
@@ -93,5 +95,5 @@ services:
       - /app/node_modules
     stdin_open: true
     environment:
-      VITE_PROXY_TARGET: http://backend:8080
+      VITE_PROXY_TARGET: http://team_backend:8080
       REACT_APP_API_URL: http://localhost:8080

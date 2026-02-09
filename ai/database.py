@@ -17,6 +17,7 @@ client = QdrantClient(host=QDRANT_HOST, port=QDRANT_PORT)
 GMS_KEY = os.getenv("GMS_KEY")
 EMBEDDING_URL = "https://gms.ssafy.io/gmsapi/api.openai.com/v1/embeddings"
 
+
 # ★ async def로 변경
 async def get_embedding(text: str):
     """

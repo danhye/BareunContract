@@ -8,7 +8,7 @@
 # CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
 
 # 1. 파이썬 환경 준비
-FROM python:3.9-slim
+FROM python:3.11-slim
 
 # 2. ai 폴더 안에서 작업하겠다 선언
 WORKDIR /app

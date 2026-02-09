@@ -27,6 +27,20 @@ public class ProgressPublisher {
     private final AtomicLong seq = new AtomicLong(1);
 
     public void publish(UUID contractId, ProgressChannel channel, ProgressEvent payload) {
+        String json;
+        try {
+	    json = objectMapper.writeValueAsString(payload);
+        } catch (Exception e) {
+            log.warn("[sse] failed to serialize payload. contractId={}, channel={}", contractId, channel, e);
+            return;
+        }
+
+        try {
+            progressStateRepository.setLastEvent(contractId, channel.name(), json);
+        } catch (Exception e) {
+            log.warn("[sse] failed to persist last event. contractId={}, channel={}", contractId, channel, e);
+        }
+
         List<SseEmitter> emitters = emitterRepository.get(contractId, channel);
         log.info(
                 "[sse] publish contractId={}, channel={}, step={}, status={}, emitters={}",
@@ -36,18 +50,13 @@ public class ProgressPublisher {
                 payload != null ? payload.status() : null,
                 emitters.size()
         );
-        if (emitters.isEmpty()) return;
 
-        String json;
-        try {
-            json = objectMapper.writeValueAsString(payload);
-        } catch (Exception e) {
+        if (emitters.isEmpty()) {
+            log.warn("[sse] no active emitters. saved last event only. contractId={}, channel={}", contractId, channel);
             return;
         }
 
         String id = String.valueOf(seq.getAndIncrement());
-
-        progressStateRepository.setLastEvent(contractId, channel.name(), json);
 
         //전송
         for (SseEmitter emitter : emitters) {
@@ -60,3 +69,4 @@ public class ProgressPublisher {
         }
     }
 }
+

@@ -7,6 +7,8 @@ import asyncio
 from typing import Dict, Any
 from qdrant_client import models
 from database import client, get_embedding, COLLECTION_NAME
+os.environ["OPENAI_API_KEY"] = "S14P12A701-b8635e8d-85a0-47bd-b98d-f77d396b4ee3"
+os.environ["OPENAI_API_BASE"] = "https://gms.ssafy.io/gmsapi/api.openai.com/v1"
 
 DATA_DIR = "./data"
 
