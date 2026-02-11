@@ -6,16 +6,14 @@ interface CompletionModalProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirm: () => void;
-  onDownloadReport: () => void;
-  onDownloadContract: () => void;
+  onDownloadBoth: () => void;
 }
 
 const CompletionModal = ({
   isOpen,
   onClose,
   onConfirm,
-  onDownloadReport,
-  onDownloadContract,
+  onDownloadBoth,
 }: CompletionModalProps) => {
   return (
     <AnimatePresence>
@@ -51,18 +49,11 @@ const CompletionModal = ({
                 , 분석 결과를 다운로드할 수 없습니다.
               </p>
 
-              {/* Internal Download Buttons */}
-              <div className="w-full space-y-2 mb-8">
+              {/* Internal Download Button */}
+              <div className="w-full mb-8">
                 <CommonButton
-                  label="분석 리포트 받기"
-                  onClick={onDownloadReport}
-                  variant="secondary"
-                  icon={Download}
-                  showChevron={true}
-                />
-                <CommonButton
-                  label="하이라이트 계약서 받기"
-                  onClick={onDownloadContract}
+                  label="파일 다운로드"
+                  onClick={onDownloadBoth}
                   variant="secondary"
                   icon={Download}
                   showChevron={true}
