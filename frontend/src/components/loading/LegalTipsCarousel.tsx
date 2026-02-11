@@ -44,8 +44,31 @@ const getColorClass = (color: string) => {
       return "bg-[#3a9691] text-white border-transparent";
     case "amber":
       return "bg-amber-100 text-amber-600 border-amber-200";
+    case "blue":
+      return "bg-blue-600 text-white border-transparent";
+    case "indigo":
+      return "bg-indigo-600 text-white border-transparent";
+    case "slate":
+      return "bg-slate-600 text-white border-transparent";
     default:
       return "bg-[#203b6d] text-white border-transparent";
+  }
+};
+
+const getBadgeColorClass = (color: string) => {
+  switch (color) {
+    case "rose":
+      return "bg-rose-50 text-rose-600 border-rose-200";
+    case "emerald":
+      return "bg-emerald-50 text-emerald-600 border-emerald-200";
+    case "amber":
+      return "bg-amber-50 text-amber-600 border-amber-200";
+    case "indigo":
+      return "bg-indigo-50 text-indigo-600 border-indigo-200";
+    case "slate":
+      return "bg-slate-100 text-slate-600 border-slate-300";
+    default:
+      return "bg-blue-50 text-blue-600 border-blue-200";
   }
 };
 
@@ -60,7 +83,7 @@ export const LegalTipsCarousel = ({
         <div className="flex items-center space-x-2">
           <div className="w-1.5 h-1.5 rounded-full bg-slate-900" />
           <span className="text-[11px] font-black text-[#203b6d] uppercase tracking-[0.2em]">
-            Legal Insights
+            가맹점주를 위한 꿀팁
           </span>
         </div>
 
@@ -86,7 +109,7 @@ export const LegalTipsCarousel = ({
 
       <div
         onClick={() => onTipClick(currentTipIndex)}
-        className="relative h-44 bg-white border border-slate-200 shadow-[0_15px_40px_rgba(0,0,0,0.04)] overflow-hidden group cursor-pointer active:scale-[0.99] transition-all hover:border-slate-300"
+        className="relative h-40 bg-white border border-slate-200 shadow-[0_15px_40px_rgba(0,0,0,0.04)] overflow-hidden group cursor-pointer active:scale-[0.99] transition-all hover:border-slate-300"
       >
         <AnimatePresence mode="wait">
           <motion.div
@@ -97,6 +120,18 @@ export const LegalTipsCarousel = ({
             transition={{ duration: 0.4 }}
             className="absolute inset-0 p-8 flex flex-col justify-center"
           >
+            {/* TIP Badge */}
+            {/* <div className="absolute top-3 right-3">
+              <span
+                className={cn(
+                  "inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black tracking-[0.1em] uppercase border",
+                  getBadgeColorClass(TIPS[currentTipIndex].color),
+                )}
+              >
+                💡 TIP
+              </span>
+            </div> */}
+
             <div className="flex items-start space-x-5">
               <div
                 className={cn(
@@ -113,6 +148,9 @@ export const LegalTipsCarousel = ({
                 <p className="text-[14px] text-slate-400 font-bold leading-relaxed line-clamp-2 break-keep">
                   {TIPS[currentTipIndex].content}
                 </p>
+                {/* <p className="text-[10px] text-slate-400 font-medium mt-2 line-clamp-1">
+                  {TIPS[currentTipIndex].lawClause}
+                </p> */}
               </div>
             </div>
           </motion.div>

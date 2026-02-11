@@ -60,6 +60,7 @@ const Result = () => {
     isDownloadingHighlight,
     downloadPDF,
     downloadHighlightedPDF,
+    downloadBothFiles,
   } = useContractActions({ contractId, accessToken, handleError });
 
   // Get toxic clauses helper
@@ -236,21 +237,10 @@ const Result = () => {
 
       <div className="flex-none bg-white border-t border-slate-200 px-3 py-4 flex items-center space-x-1.5 z-20">
         <CommonButton
-          label="리포트 다운로드"
-          onClick={downloadPDF}
-          disabled={isDownloading}
+          label="파일 다운로드"
+          onClick={downloadBothFiles}
+          disabled={isDownloading || isDownloadingHighlight}
           variant="blue"
-          icon={Download}
-          className="flex-1 py-2.5 text-[14px] px-2"
-          fullWidth={false}
-          align="center"
-        />
-
-        <CommonButton
-          label="계약서 다운로드"
-          onClick={downloadHighlightedPDF}
-          disabled={isDownloadingHighlight}
-          variant="slate"
           icon={Download}
           className="flex-1 py-2.5 text-[14px] px-2"
           fullWidth={false}
@@ -270,8 +260,7 @@ const Result = () => {
         isOpen={isCompleteModalOpen}
         onClose={() => setIsCompleteModalOpen(false)}
         onConfirm={() => navigate("/complete")}
-        onDownloadReport={downloadPDF}
-        onDownloadContract={downloadHighlightedPDF}
+        onDownloadBoth={downloadBothFiles}
       />
 
       <ToxicClauseDrawer
