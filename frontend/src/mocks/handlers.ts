@@ -545,7 +545,7 @@ export const handlers = [
       return new HttpResponse(minimalPdf, {
         headers: {
           "Content-Type": "application/pdf",
-          "Content-Disposition": `attachment; filename="highlighted_contract_${contractId}.pdf"`,
+          "Content-Disposition": `attachment; filename="highlight_contract.pdf"; filename*=UTF-8''${encodeURIComponent("하이라이트_계약서_${contractId}.pdf")}`,
           "Cache-Control": "no-store",
         },
       });
@@ -616,7 +616,7 @@ export const handlers = [
     const count = (analysisStatusMap.get(contractId) || 0) + 1;
     analysisStatusMap.set(contractId, count);
 
-    if (count < 15) {
+    if (count < 8) {
       return HttpResponse.json({
         statusCode: 200,
         message: "분석 중",

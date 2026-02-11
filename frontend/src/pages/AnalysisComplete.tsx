@@ -59,7 +59,7 @@ const AnalysisComplete = () => {
   };
 
   return (
-    <div className="h-full flex flex-col bg-white relative overflow-y-auto overflow-x-hidden [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+    <div className="h-full flex flex-col bg-white relative overflow-hidden [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
       <StepIndicator
         currentStep={5}
         totalSteps={ANALYSIS_STEPS.length}
@@ -94,18 +94,11 @@ const AnalysisComplete = () => {
             transition={{ delay: 0.4 }}
             className="space-y-3"
           >
-            <h2 className="text-2xl font-bold text-slate-900 leading-tight">
-              분석이 모두 완료되었습니다.
+            <h2 className="text-2xl font-bold text-slate-900 leading-normal">
+              바른계약은 가맹점주님의
               <br />
-              <span className="text-blue-600">안심하고 계약하세요!</span>
+              <span className="text-blue-600">공정한 시작</span>을 응원합니다.
             </h2>
-            <p className="text-slate-500 text-sm leading-relaxed">
-              본 분석 결과는 법적 효력이 없으므로,
-              <br />
-              중요한 결정 전에는 반드시 법률 전문가의
-              <br />
-              상담을 받으시길 권장드립니다.
-            </p>
           </motion.div>
 
           {/* Info Box */}
@@ -138,7 +131,7 @@ const AnalysisComplete = () => {
             initial={{ y: 20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 0.8 }}
-            className="w-full space-y-3 pt-4"
+            className="w-full space-y-3"
           >
             {/* <button
               onClick={handleDestroy}
@@ -156,6 +149,20 @@ const AnalysisComplete = () => {
           </motion.div>
         </div>
       </div>
+
+      {/* Legal Disclaimer Footer (Fixed Bottom) */}
+      <motion.div
+        initial={{ y: 20, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ delay: 1.0 }}
+        className="relative z-10 w-full text-center pb-8 pt-4 px-6"
+      >
+        <p className="text-slate-400 text-[10px] leading-relaxed">
+          본 분석 결과는 법적 효력이 없으므로,
+          <br />
+          중요한 결정 전에는 반드시 법률 전문가의 상담을 받으시길 권장드립니다.
+        </p>
+      </motion.div>
     </div>
   );
 };

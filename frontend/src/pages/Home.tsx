@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ShieldCheck, Upload, FileText } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import StepIndicator from "../components/common/StepIndicator";
