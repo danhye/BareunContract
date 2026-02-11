@@ -176,7 +176,7 @@ const Preview = () => {
         <div className="flex items-center space-x-3">
           <CommonButton
             label="이전"
-            onClick={() => navigate("/")}
+            onClick={() => navigate("/upload")}
             variant="outline"
             className="flex-1 py-3"
             fullWidth={false}

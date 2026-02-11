@@ -85,50 +85,58 @@ const GlobalModal = () => {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 20 }}
             transition={{ type: "spring", damping: 25, stiffness: 300 }}
-            className="relative w-full max-w-sm bg-white rounded-none shadow-2xl overflow-hidden border border-slate-200"
+            className="relative w-full max-w-sm max-h-[85vh] bg-white rounded-none shadow-2xl overflow-hidden border border-slate-200"
           >
             {options.type === "tip" ? (
               /* Legal Tip Modal Style */
-              <div className="p-8 flex flex-col items-center text-center space-y-6">
-                <div
-                  className={`p-4 rounded-none border-2 ${getColorClass(options.color)}`}
-                >
-                  {renderTipIcon(options.icon, "w-10 h-10")}
+              <div className="flex flex-col max-h-[85vh]">
+                <div className="p-8 pt-8 pb-6 flex flex-col items-center text-center space-y-6 flex-shrink-0">
+                  <div
+                    className={`p-4 rounded-none border-2 ${getColorClass(options.color)}`}
+                  >
+                    {renderTipIcon(options.icon, "w-10 h-10")}
+                  </div>
+
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-black text-blue-600 uppercase tracking-[0.2em]">
+                      Legal Research
+                    </span>
+                    <h3 className="text-2xl font-black text-slate-900 tracking-tight">
+                      {options.title}
+                    </h3>
+                  </div>
+
+                  <div className="w-full bg-slate-50 rounded-none p-4 text-left border border-slate-100">
+                    <span className="block text-[10px] font-black text-slate-400 mb-2 tracking-widest uppercase">
+                      관련 법령
+                    </span>
+                    <p className="text-xs font-bold text-slate-800 leading-tight">
+                      {options.lawClause}
+                    </p>
+                  </div>
                 </div>
 
-                <div className="space-y-1">
-                  <span className="text-[11px] font-black text-blue-600 uppercase tracking-[0.2em]">
-                    Legal Research
-                  </span>
-                  <h3 className="text-2xl font-black text-slate-900 tracking-tight">
-                    {options.title}
-                  </h3>
-                </div>
-
-                <div className="w-full bg-slate-50 rounded-none p-4 text-left border border-slate-100">
-                  <span className="block text-[10px] font-black text-slate-400 mb-2 tracking-widest uppercase">
-                    관련 법령
-                  </span>
-                  <p className="text-xs font-bold text-slate-800 leading-tight">
-                    {options.lawClause}
+                {/* Scrollable Content */}
+                <div className="px-8 overflow-y-auto flex-1">
+                  <p className="text-[15px] text-slate-600 font-bold leading-relaxed text-left whitespace-pre-line break-keep py-2">
+                    {options.message}
                   </p>
                 </div>
 
-                <p className="text-[15px] text-slate-600 font-bold leading-relaxed text-left whitespace-pre-line break-keep py-2">
-                  {options.message}
-                </p>
-
-                <CommonButton
-                  label={
-                    options.isCompleted
-                      ? "분석 완료! 결과 확인하기"
-                      : options.confirmText || "이해했어요"
-                  }
-                  onClick={handleConfirm}
-                  variant={options.isCompleted ? "blue" : "primary"}
-                  align="center"
-                  className="py-4 text-lg"
-                />
+                {/* Fixed Button */}
+                <div className="p-8 pt-6 flex-shrink-0">
+                  <CommonButton
+                    label={
+                      options.isCompleted
+                        ? "분석 완료! 결과 확인하기"
+                        : options.confirmText || "이해했어요"
+                    }
+                    onClick={handleConfirm}
+                    variant={options.isCompleted ? "blue" : "primary"}
+                    align="center"
+                    className="py-4 text-lg"
+                  />
+                </div>
               </div>
             ) : (
               /* Original Alert/Confirm Style */
