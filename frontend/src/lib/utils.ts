@@ -57,8 +57,8 @@ export function parseAnalysisSegments(line: string): AnalysisSegment[] {
   // (?:\s+[가-힣]+)? 을 통해 시행령, 시행규칙, 시행규칙등 등 중간에 한 단어가 더 올수 있도록 처리함
   const lawRegex =
     /(?:[가-힣]+법|동법)(?:\s+[가-힣]+)?\s+제\d+조(?:제\d+항)*(?:제\d+호)*(?:제\d+목)*/g;
-  // 따옴표 정규표현식: '...'
-  const quoteRegex = /'[^']+'/g;
+  // 따옴표 정규표현식: '...', ❛...❜, ‘...’, “...” 모두 지원
+  const quoteRegex = /'[^']+'|❛[^❜]*❜|‘[^’]*’|“[^”]*”/g;
 
   // 전체 매칭 리스트 생성
   const matches: {
