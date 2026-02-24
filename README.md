@@ -20,7 +20,7 @@
 
 ## 🎬 서비스 흐름 (Service Flow)
 
-![서비스 흐름](./docs/videos/service-flow.mp4){width=400}
+<img src="docs/images/서비스 플로우 GIF.gif" width="463" alt="서비스 플로우 GIF">
 
 ---
 
